@@ -205,7 +205,7 @@ export function HomeScreen() {
             </Text>
           </View>
         )}
-        <View className="mt-4 gap-2.5 px-2">
+        <View className="mt-4 gap-4 px-2">
           {(isGuest ? [] : (homePosts?.qtShares ?? [])).map((qt) => (
             <QtShareRow
               key={qt.id}

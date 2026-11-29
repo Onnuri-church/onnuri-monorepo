@@ -83,8 +83,9 @@ export function WeeklySermonBanner({
       {/* 오른쪽은 바로가기 버튼 자리를 비운다 — 본문·제목이 길어도 버튼 밑으로 깔리지 않고 줄바꿈된다. */}
       <View className="absolute bottom-5 left-6" style={{ right: 140 }}>
         <Text className="text-body-small text-text-onImage">{seriesLabel}</Text>
-        <Text className="mt-6 text-body-small-bold text-text-onImage">{passage}</Text>
-        <Text className="mt-1 text-body-small-bold text-text-onImage">{title}</Text>
+        {/* 본문·제목은 배너의 주인공이라 라벨(13)보다 크게 16으로 (디자인 피드백, SCRUM-317). */}
+        <Text className="mt-5 text-body-large text-text-onImage">{passage}</Text>
+        <Text className="mt-1 text-body-large text-text-onImage">{title}</Text>
       </View>
 
       {/* 시안의 opacity 0.85는 글자까지 흐려져서 빼고 불투명하게 그린다 (확인 완료).
