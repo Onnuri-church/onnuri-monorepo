@@ -12,8 +12,6 @@
   "나눔지": "Sharing sheet",
   "주보/나눔지 업로드": "Upload bulletin/sharing sheet",
   "마태복음 시리즈": "Gospel of Matthew series",
-  "부서활동 게시판": "Department activities",
-  "부서활동 글쓰기": "Write department activity",
   "게시판 관리": "Manage boards",
   "취향 소그룹": "Interest group",
   "취향소그룹 편집": "Edit interest group",
@@ -93,5 +91,7 @@
   "다시 보내기": "Resend",
   "댓글을 등록하지 못했어요": "Couldn't post the comment",
   "요청을 처리하지 못했어요": "We couldn't complete your request",
-  "연결이 불안정해요. 잠시 후 다시 시도해주세요.": "The connection is unstable. Please try again in a moment."
+  "연결이 불안정해요. 잠시 후 다시 시도해주세요.": "The connection is unstable. Please try again in a moment.",
+  "온누리 소식": "Onnuri News",
+  "온누리 소식 글쓰기": "Write a post"
 }

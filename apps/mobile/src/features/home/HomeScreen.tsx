@@ -273,7 +273,7 @@ export function HomeScreen() {
       <View className="mt-9">
         <View className="px-5">
           <SectionHeader
-            title={t("부서활동")}
+            title={t("온누리 소식")}
             onPress={() => navigation.navigate("DepartmentActivity")}
           />
         </View>
