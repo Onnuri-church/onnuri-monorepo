@@ -55,7 +55,8 @@ export function QtPostCard({ post, onPress, onFavoritePress, onMenuPress }: QtPo
           </Pressable>
         )}
       </View>
-      <Text className="mt-4 text-heading-main text-text-normal">{post.title}</Text>
+      {/* 다른 목록(셀 소식·채팅·홈 큐티 줄)의 제목과 같은 16으로 맞춘다 — 20은 이 게시판만 커 보였다 (디자인 피드백, SCRUM-317). */}
+      <Text className="mt-4 text-body-large text-text-normal">{post.title}</Text>
       <Text className="mt-2 text-body-medium text-text-neutral" numberOfLines={2}>
         {post.description}
       </Text>
