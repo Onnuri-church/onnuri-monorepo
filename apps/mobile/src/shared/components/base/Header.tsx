@@ -201,7 +201,7 @@ export function Header(props: HeaderProps) {
                   }
                   hitSlop={8}
                 >
-                  <Icon name="chat" size={26} color={colors.icon.strong} />
+                  <Icon name="chat" size={28} color={colors.icon.strong} />
                 </PressableScale>
               </View>
             </>
