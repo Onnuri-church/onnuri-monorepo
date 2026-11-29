@@ -87,13 +87,16 @@ export function DateField({ label, placeholder, value, onChange, minDate }: Date
 
       {Platform.OS === "ios" && (
         <AppSheet ref={sheetRef}>
-          <View className="px-4 py-2">
+          {/* iOS 인라인 달력은 자기 폭만큼만 차지하고 왼쪽에 붙는다 — 화면이 넓은 기기에서 왼쪽으로
+              치우쳐 보여서 가운데에 둔다 (디자인 피드백, SCRUM-317). */}
+          <View className="items-center px-4 py-2">
             <DateTimePicker
               value={pickerValue}
               mode="date"
               minimumDate={minimumDate}
               display="inline"
               onChange={handleDateChange}
+              style={{ alignSelf: "center" }}
             />
           </View>
         </AppSheet>
