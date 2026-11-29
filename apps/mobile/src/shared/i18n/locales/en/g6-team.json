@@ -3,7 +3,6 @@
   "잠시 후 다시 시도해주세요.": "Please try again in a moment.",
   "댓글을 남기지 못했어요": "Couldn't post your comment",
   "댓글을 지우지 못했어요": "Couldn't delete the comment",
-  "부서활동 게시판": "Department activities",
   "수정하기": "Edit",
   "삭제하기": "Delete",
   "댓글을 삭제할까요?": "Delete this comment?",
@@ -18,8 +17,6 @@
   "정말 삭제하시겠습니까?": "Are you sure you want to delete this?",
   "삭제된 데이터는 복구할 수 없습니다.": "Deleted data can't be recovered.",
   "확인": "OK",
-  "부서활동을 불러오지 못했어요": "Couldn't load department activities",
-  "아직 올라온 부서활동이 없어요.": "No department activities yet.",
   "팀 목록을 불러오지 못했어요": "Couldn't load teams",
   "등록된 팀이 없어요": "No teams yet",
   "전체": "All",
@@ -314,5 +311,8 @@
   "셀": "Cell",
   "리더": "Leaders",
   "아직 참여 중인 단톡방이 없어요.\n팀·셀·소그룹에 들어가면 여기에 나타나요.": "You're not in any chat rooms yet.\nJoin a team, cell, or group and they'll show up here.",
-  "채팅은 로그인 후 이용할 수 있어요.": "Sign in to use chat."
+  "채팅은 로그인 후 이용할 수 있어요.": "Sign in to use chat.",
+  "온누리 소식": "Onnuri News",
+  "소식을 불러오지 못했어요": "Couldn't load the news",
+  "아직 올라온 소식이 없어요.": "No news yet."
 }

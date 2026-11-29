@@ -300,7 +300,7 @@ export function RootNavigator() {
             component={DepartmentActivityScreen}
             options={{
               headerShown: true,
-              header: () => <Header variant="sub" title={t("부서활동 게시판")} />,
+              header: () => <Header variant="sub" title={t("온누리 소식")} />,
             }}
           />
           <Stack.Screen
@@ -314,7 +314,7 @@ export function RootNavigator() {
             component={DepartmentActivityMetaScreen}
             options={{
               headerShown: true,
-              header: () => <Header variant="sub" title={t("부서활동 글쓰기")} />,
+              header: () => <Header variant="sub" title={t("온누리 소식 글쓰기")} />,
             }}
           />
           {/* 헤더는 화면이 단독 등록한다 ("완료"가 입력 내용에 의존) — 여기 header를 두면 이중 정의. */}
