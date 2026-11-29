@@ -64,7 +64,7 @@ export function DepartmentActivityScreen() {
     return (
       <View className="flex-1 items-center justify-center bg-background-normal">
         <Text className="text-body-medium text-text-alternative">
-          {t("부서활동을 불러오지 못했어요")}
+          {t("소식을 불러오지 못했어요")}
         </Text>
       </View>
     );
@@ -91,7 +91,7 @@ export function DepartmentActivityScreen() {
         contentContainerStyle={{ paddingBottom: 44 + insets.bottom }}>
         {items.length === 0 && (
           <Text className="pt-10 text-center text-body-medium text-text-alternative">
-            {t("아직 올라온 부서활동이 없어요.")}
+            {t("아직 올라온 소식이 없어요.")}
           </Text>
         )}
         {items.map((item) => (

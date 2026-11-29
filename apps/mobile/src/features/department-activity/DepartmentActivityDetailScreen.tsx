@@ -245,7 +245,7 @@ export function DepartmentActivityDetailScreen() {
       header: () => (
         <Header
           variant="sub"
-          title={t("부서활동 게시판")}
+          title={t("온누리 소식")}
           rightAction={canManage || viewerItems.length > 0 ? "more" : "none"}
           menuItems={
             !canManage

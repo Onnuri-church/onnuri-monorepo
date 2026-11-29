@@ -3,7 +3,6 @@
   "등록된 기도제목이 없어요": "No prayer requests yet",
   "등록된 큐티나눔이 없어요": "No QT shares yet",
   "큐티나눔": "QT sharing",
-  "부서활동": "Department activities",
   "주보 · 나눔자료": "Bulletin · Materials",
   "수정 완료": "Done editing",
   "수정하기": "Edit",
@@ -140,5 +139,6 @@
   "셀 페이지는 로그인 후 이용할 수 있어요.": "The cell page is available after logging in.",
   "로그인하기": "Log in",
   "로그인 후 볼 수 있어요.": "Available after logging in.",
-  "로그인 후 볼 수 있어요": "Available after logging in"
+  "로그인 후 볼 수 있어요": "Available after logging in",
+  "온누리 소식": "Onnuri News"
 }
