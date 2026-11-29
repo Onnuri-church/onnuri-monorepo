@@ -149,6 +149,8 @@ export function useAdminAttendance(params: AdminAttendanceParams) {
     queryFn: () => fetchAdminAttendance(params),
     // 셀·멤버 구성이 바뀐 직후에도 최신이 보이도록 캐시를 쓰지 않는다 (기본 staleTime 1분).
     staleTime: 0,
+    // 출석부를 열어 둔 동안 셀장이 다른 폰에서 고친 출석이 따라오게 30초마다 다시 받는다 (SCRUM-282).
+    refetchInterval: 30000,
     // 달·필터를 바꾸는 동안 이전 표를 유지한다 — 빈 화면이 깜빡이지 않게 (SCRUM-239).
     placeholderData: keepPreviousData,
     // 특정 셀/팀 필터인데 아직 선택지가 안 뽑혔으면(목록 로딩 전) 기다린다.

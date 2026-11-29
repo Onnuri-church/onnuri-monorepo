@@ -170,8 +170,12 @@ export function useSaveCellAttendance(cellId: string) {
       apiClient
         .put<CellAttendanceResponse>(`/cells/${cellId}/attendance`, payload)
         .then((res) => res.data),
-    onSuccess: (response) =>
-      queryClient.setQueryData(["cell-attendance", cellId, response.date], response),
+    onSuccess: (response) => {
+      queryClient.setQueryData(["cell-attendance", cellId, response.date], response);
+      // 같은 출석을 보여 주는 다른 화면도 바로 새로 받게 한다 — 관리자 출석부와 마이페이지 출석주수 (SCRUM-282).
+      void queryClient.invalidateQueries({ queryKey: ["admin", "attendance"] });
+      void queryClient.invalidateQueries({ queryKey: ["my-stats"] });
+    },
   });
 }
 
