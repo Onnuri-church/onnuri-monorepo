@@ -2,6 +2,7 @@ import type {
   CreateTeamActivityRequest,
   PostComment,
   PostReactionSummary,
+  PostReactor,
   TeamActivityDetail,
   TeamActivityListResponse,
   TogglePostReactionRequest,
@@ -87,6 +88,12 @@ export async function deleteTeamActivity(postId: string): Promise<void> {
 }
 
 // 이모지 반응 토글 — 이미 누른 이모지를 다시 보내면 취소된다. 바뀐 집계를 돌려받는다.
+// 이 글에 이모지를 누른 사람 목록 — 로그인한 사람만 (SCRUM-319).
+export async function fetchReactors(postId: string): Promise<PostReactor[]> {
+  const { data } = await apiClient.get<PostReactor[]>(`/posts/team-activities/${postId}/reactions`);
+  return data;
+}
+
 export async function toggleReaction(
   postId: string,
   emoji: string,

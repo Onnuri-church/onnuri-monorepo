@@ -12,6 +12,7 @@ import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
 import { PressableScale } from "./PressableScale";
+import { showLoginRequired } from "../../utils/loginRequired";
 
 // 벨 아이콘 + 안읽음 빨간 점. 메인 헤더와 마이페이지 액션 바가 같이 쓴다.
 // 게스트는 알림이 없으므로(401) 로그인일 때만 개수를 묻는다.
@@ -187,13 +188,7 @@ export function Header(props: HeaderProps) {
                     props.onPressChat ??
                     (() => {
                       if (!signedIn) {
-                        Alert.alert(t("로그인이 필요해요"), t("채팅은 로그인 후 이용할 수 있어요."), [
-                          { text: t("취소"), style: "cancel" },
-                          {
-                            text: t("로그인하기"),
-                            onPress: () => useAuthStore.getState().startLoginFromGuest(),
-                          },
-                        ]);
+                        showLoginRequired(t("채팅은 로그인 후 이용할 수 있어요."));
                         return;
                       }
                       navigation.navigate("MyChats" as never);

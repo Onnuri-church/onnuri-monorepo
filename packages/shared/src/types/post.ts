@@ -108,6 +108,16 @@ export interface PostReactionSummary {
   reactedByMe: boolean;
 }
 
+/** GET /posts/team-activities/:id/reactions 응답 항목 — 이모지를 누른 사람 한 명 (로그인 필요, SCRUM-319) */
+export interface PostReactor {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  emoji: string;
+  /** 요청한 본인인지 — 목록에서 "나"로 표시한다 */
+  isMe: boolean;
+}
+
 /** PUT /posts/team-activities/:id/reactions 요청 본문 — 허용 이모지는 BOARD_EMOJIS */
 export interface TogglePostReactionRequest {
   emoji: string;

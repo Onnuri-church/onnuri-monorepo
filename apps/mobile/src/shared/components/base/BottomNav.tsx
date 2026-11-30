@@ -20,6 +20,7 @@ import type { RootTabParamList } from "../../types/navigation";
 import { i18n } from "../../i18n";
 import { Icon, type IconName } from "./Icon";
 import { PressableScale } from "./PressableScale";
+import { showLoginRequired } from "../../utils/loginRequired";
 
 // 탭 하나가 쓰는 아이콘. 라벨은 여기 적지 않고 BottomTabNavigator의 options.title에서 읽는다 —
 // 같은 문자열을 두 군데 두면 한쪽만 바뀐다. 말씀은 라벨 없이 원형 버튼으로 그려서 목록에 없다.
@@ -103,14 +104,7 @@ export function BottomNav({ state, descriptors, navigation }: BottomTabBarProps)
   const handleTabPress = (route: (typeof state.routes)[number], isFocused: boolean) => {
     // 셀 페이지는 로그인한 회원만 — 게스트가 누르면 이동하지 않고 로그인 안내를 띄운다.
     if (route.name === "Cell" && useAuthStore.getState().session.status === "guest") {
-      Alert.alert(i18n.t("로그인이 필요해요"), i18n.t("셀 페이지는 로그인 후 이용할 수 있어요."), [
-        { text: i18n.t("취소"), style: "cancel" },
-        {
-          text: i18n.t("로그인하기"),
-          // 게스트 세션을 끝내면 RootNavigator가 로그인 화면으로 전환한다 (뒤로가기로 게스트 복귀).
-          onPress: () => useAuthStore.getState().startLoginFromGuest(),
-        },
-      ]);
+      showLoginRequired(i18n.t("셀 페이지는 로그인 후 이용할 수 있어요."));
       return;
     }
     const event = navigation.emit({

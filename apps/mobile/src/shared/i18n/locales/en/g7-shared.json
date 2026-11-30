@@ -93,5 +93,8 @@
   "요청을 처리하지 못했어요": "We couldn't complete your request",
   "연결이 불안정해요. 잠시 후 다시 시도해주세요.": "The connection is unstable. Please try again in a moment.",
   "온누리 소식": "Onnuri News",
-  "온누리 소식 글쓰기": "Write a post"
+  "온누리 소식 글쓰기": "Write a post",
+  "로그인할까요?": "Sign in now?",
+  "예": "Yes",
+  "아니요": "No"
 }
