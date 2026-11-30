@@ -14,6 +14,7 @@ import { DateField, toDateString } from "../../shared/components/composed/DateFi
 import { useDiscardGuard, useFormDirty } from "../../shared/hooks/useDiscardGuard";
 import { useSubmitLock } from "../../shared/hooks/useSubmitLock";
 import type { RootStackParamList } from "../../shared/types/navigation";
+import { markEditSaved } from "../../shared/utils/editSession";
 import { createBulletin, fetchBulletin, updateBulletin } from "./api";
 
 // 주보는 앞/뒤 2장 고정, 나눔지는 0~5장 (나눔지 없이 주보만 올릴 수 있다).
@@ -83,6 +84,7 @@ export function BulletinWriteScreen() {
       // 상세는 방금 받은 응답이 곧 최신이라 요청 없이 캐시에 바로 넣는다.
       void queryClient.invalidateQueries({ queryKey: ["bulletins"] });
       queryClient.setQueryData(["bulletin", bulletin.id], bulletin);
+      if (editingId) markEditSaved("bulletin");
       navigation.goBack();
     },
 

@@ -9,6 +9,7 @@ import { TAB_BAR_HEIGHT } from "../../shared/components/base/BottomNav";
 import { Header } from "../../shared/components/base/Header";
 import { useHideTabBarOnScroll } from "../../shared/hooks/useHideTabBarOnScroll";
 import type { RootStackParamList } from "../../shared/types/navigation";
+import { useExitEditingAfterSave } from "../../shared/utils/editSession";
 import { CellManageList } from "../admin/components/CellManageList";
 import { useMe } from "../profile/useMe";
 import { useCells } from "./api";
@@ -37,6 +38,8 @@ export function CellScreen() {
   // 관리자는 헤더 ⋮ > 편집하기로 행마다 수정·삭제 아이콘을 켠다.
   const isAdmin = me?.isAdmin === true;
   const [editing, setEditing] = useState(false);
+  // 한 건을 수정해 저장하고 돌아오면 편집 모드를 자동으로 끝낸다 (SCRUM-323). 삭제는 유지한다.
+  useExitEditingAfterSave("cell", setEditing);
   useLayoutEffect(() => {
     if (!isAdmin) {
       navigation.setOptions({ headerShown: false });
