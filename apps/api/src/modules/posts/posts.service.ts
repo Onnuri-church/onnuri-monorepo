@@ -11,6 +11,7 @@ import type {
   HomePostsResponse,
   PostComment,
   PostReactionSummary,
+  PostReactor,
   QtShareDetail,
   QtShareListItem,
   QtShareListResponse,
@@ -27,6 +28,7 @@ import { assertSensitiveConsent } from '../../common/utils/consent';
 import {
   visibleGroupWhere,
   visibleAuthorWhere,
+  visibleUserWhere,
 } from '../../common/review/review-scope';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCellNewsDto } from './dto/create-cell-news.dto';
@@ -871,6 +873,36 @@ export class PostsService {
       orderBy: { createdAt: 'asc' },
     });
     return { reactions: this.summarizeReactions(rows, userId) };
+  }
+
+  // 부서활동 글에 이모지를 누른 사람 목록 — 이모지를 꾹 누르면 뜨는 창이 쓴다 (SCRUM-319).
+  // 글은 비로그인도 보지만 누가 눌렀는지는 성도 이름이 드러나서 로그인한 사람만 본다 (컨트롤러 가드).
+  // 먼저 누른 순서. 심사 계정은 실제 성도에게 보이지 않는다.
+  async findTeamActivityReactors(
+    postId: string,
+    viewerId: string,
+  ): Promise<PostReactor[]> {
+    const post = await this.prisma.post.findFirst({
+      where: { id: postId, board: 'TEAM_ACTIVITY', deletedAt: null },
+      select: { id: true },
+    });
+    if (!post) throw new NotFoundException('게시글을 찾을 수 없습니다.');
+
+    const rows = await this.prisma.postReaction.findMany({
+      where: { postId, user: visibleUserWhere() },
+      select: {
+        emoji: true,
+        user: { select: { id: true, name: true, avatarUrl: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map((row) => ({
+      userId: row.user.id,
+      name: row.user.name,
+      avatarUrl: row.user.avatarUrl,
+      emoji: row.emoji,
+      isMe: row.user.id === viewerId,
+    }));
   }
 
   // 댓글 수정 — 작성자와 관리자만. 다른 글의 댓글 id를 보내도 안 걸리도록 postId를 같이 본다.

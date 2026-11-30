@@ -36,6 +36,7 @@ import { PendingCommentItem } from "../../shared/components/composed/CommentThre
 import { ChatImageViewer } from "../chat/components/ChatImageViewer";
 import { PostAuthor } from "./components/PostAuthor";
 import { ReactionBar } from "./components/ReactionBar";
+import { ReactorsSheet, type ReactorsSheetRef } from "./components/ReactorsSheet";
 import { AppDialog, type AppDialogRef } from "../../shared/components/base/AppDialog";
 import { PageIndicator } from "../../shared/components/base/PageIndicator";
 import { Header } from "../../shared/components/base/Header";
@@ -52,6 +53,7 @@ import { useReport } from "../report/useReport";
 import { usePostViewerMenu } from "../report/usePostViewerMenu";
 import { LinkifiedText } from "../team-space/components/LinkifiedText";
 import { usePhotoRatio } from "../../shared/hooks/usePhotoRatio";
+import { showLoginRequired } from "../../shared/utils/loginRequired";
 
 // 이모지를 눌렀을 때의 결과를 서버 응답 전에 미리 계산한다 — 내가 이미 단 이모지면 하나 줄이고
 // (0이 되면 칩을 없앤다), 아니면 하나 늘린다. 순서는 서버 응답이 오면 그쪽으로 맞춰진다.
@@ -90,6 +92,7 @@ export function DepartmentActivityDetailScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const queryClient = useQueryClient();
   const dialogRef = useRef<AppDialogRef>(null);
+  const reactorsSheetRef = useRef<ReactorsSheetRef>(null);
 
   const [draft, setDraft] = useState("");
   const [photoIndex, setPhotoIndex] = useState(0);
@@ -165,14 +168,19 @@ export function DepartmentActivityDetailScreen() {
   const isGuest = useAuthStore((state) => state.session.status !== "authenticated");
   const handleReact = (emoji: string) => {
     if (isGuest) {
-      Alert.alert(t("로그인이 필요해요"), t("이모지는 로그인 후 남길 수 있어요."), [
-        { text: t("취소"), style: "cancel" },
-        // 게스트 세션을 끝내면 RootNavigator가 로그인 화면으로 전환한다 (뒤로가기로 게스트 복귀).
-        { text: t("로그인하기"), onPress: () => useAuthStore.getState().startLoginFromGuest() },
-      ]);
+      showLoginRequired(t("이모지는 로그인 후 남길 수 있어요."));
       return;
     }
     react(emoji);
+  };
+
+  // 이모지 칩을 꾹 누르면 누가 눌렀는지 보여 준다 (SCRUM-319). 성도 이름이 나오는 목록이라 로그인한 사람만 본다.
+  const handleShowReactors = (emoji: string) => {
+    if (isGuest) {
+      showLoginRequired(t("누가 눌렀는지는 로그인 후 볼 수 있어요."));
+      return;
+    }
+    reactorsSheetRef.current?.open(emoji);
   };
 
   const { mutate: removePost } = useMutation({
@@ -379,7 +387,11 @@ export function DepartmentActivityDetailScreen() {
           {/* 본문 속 주소는 눌러서 열 수 있다 (SCRUM-294) */}
           <LinkifiedText text={data.content} className="mt-2 text-body-medium text-text-neutral" />
           {/* 이모지 반응 — 달린 이모지는 "👍 2" 칩으로, + 버튼으로 새 이모지를 고른다 */}
-          <ReactionBar reactions={data.reactions} onReact={handleReact} />
+          <ReactionBar
+            reactions={data.reactions}
+            onReact={handleReact}
+            onLongPressReaction={handleShowReactors}
+          />
         </View>
         <View
           className="mt-5 border-t border-t-text-assistive"
@@ -484,6 +496,8 @@ export function DepartmentActivityDetailScreen() {
         startIndex={viewerIndex}
         onClose={() => setViewerIndex(null)}
       />
+
+      <ReactorsSheet ref={reactorsSheetRef} postId={id} />
 
       <AppDialog
         ref={dialogRef}
