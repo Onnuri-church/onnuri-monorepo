@@ -140,5 +140,11 @@
   "로그인하기": "Log in",
   "로그인 후 볼 수 있어요.": "Available after logging in.",
   "로그인 후 볼 수 있어요": "Available after logging in",
-  "온누리 소식": "Onnuri News"
+  "온누리 소식": "Onnuri News",
+  "리액션": "Reactions",
+  "불러오는 중이에요…": "Loading…",
+  "목록을 불러오지 못했어요. 잠시 후 다시 시도해주세요.": "Couldn't load the list. Please try again later.",
+  "아직 이모지를 누른 사람이 없어요.": "No reactions yet.",
+  "나": "Me",
+  "누가 눌렀는지는 로그인 후 볼 수 있어요.": "Sign in to see who reacted."
 }

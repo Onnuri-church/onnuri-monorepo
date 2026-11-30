@@ -213,6 +213,16 @@ export class PostsController {
     );
   }
 
+  // 부서활동 글에 이모지를 누른 사람 목록 — 로그인한 사람만 (SCRUM-319).
+  @UseGuards(JwtAuthGuard)
+  @Get('team-activities/:id/reactions')
+  findTeamActivityReactors(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+  ) {
+    return this.postsService.findTeamActivityReactors(id, user.sub);
+  }
+
   // 부서활동 글 이모지 반응 토글 — 다시 누르면 취소.
   @UseGuards(JwtAuthGuard)
   @Put('team-activities/:id/reactions')
