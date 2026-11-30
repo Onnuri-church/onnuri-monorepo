@@ -80,6 +80,10 @@ module.exports = ({ config }) => ({
     // android 옵션을 넘겨야 plugin이 매니페스트를 건드린다 — 없으면 `if (android)`에서 조용히
     // 건너뛰어, 빌드는 성공하는데 kakao{앱키}://oauth 리다이렉트를 받을 액티비티가 없는 APK가 나온다
     // (로그인 창은 뜨지만 콜백이 안 돌아와 무반응).
+    // ios 옵션도 같은 이유로 넘긴다 (SCRUM-315) — 없으면 `if (ios)`에서 건너뛰어 Info.plist에
+    // 카카오톡 설치 여부를 묻는 스킴(kakaokompassauth)과 돌아올 스킴(kakao{앱키})이 안 들어간다.
+    // 그러면 SDK가 카카오톡을 못 찾아, 카카오톡이 깔려 있어도 매번 웹 로그인 창으로 간다.
+    // handleKakaoOpenUrl은 카카오톡에서 앱으로 돌아온 URL을 AppDelegate가 SDK에 넘기게 한다.
     ...(process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY
       ? [
           [
@@ -87,6 +91,7 @@ module.exports = ({ config }) => ({
             {
               nativeAppKey: process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY,
               android: { authCodeHandlerActivity: true },
+              ios: { handleKakaoOpenUrl: true },
             },
           ],
         ]
