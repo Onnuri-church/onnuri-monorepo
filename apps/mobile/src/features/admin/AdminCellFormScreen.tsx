@@ -15,6 +15,7 @@ import { useThemeColors } from "../../shared/theme/useThemeColors";
 import type { RootStackParamList } from "../../shared/types/navigation";
 import { useCell } from "../cell/api";
 import { CELL_COVER_ASPECT } from "../cell/cellDetail";
+import { markEditSaved } from "../../shared/utils/editSession";
 import { useAdminMembers, useCreateCell, useUpdateCell } from "./api";
 import { KeyboardAvoidingContainer } from "../../shared/components/base/KeyboardAvoidingContainer";
 
@@ -109,7 +110,10 @@ export function AdminCellFormScreen() {
 
     const mutation = editingCell ? updateCell : createCell;
     mutation.mutate(payload, {
-      onSuccess: () => navigation.goBack(),
+      onSuccess: () => {
+        if (editingCell) markEditSaved("cell");
+        navigation.goBack();
+      },
       onError: () => {
         releaseSubmit();
         Alert.alert(t("저장 실패"), t("잠시 후 다시 시도해주세요."));

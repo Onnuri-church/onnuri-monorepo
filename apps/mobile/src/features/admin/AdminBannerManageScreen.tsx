@@ -11,6 +11,7 @@ import { Header } from "../../shared/components/base/Header";
 import { Icon } from "../../shared/components/base/Icon";
 import { colors } from "../../shared/theme/tokens";
 import type { RootStackParamList } from "../../shared/types/navigation";
+import { useExitEditingAfterSave } from "../../shared/utils/editSession";
 import { useDeleteHomeBanner, useHomeBanners, useSetHomeBannerActive } from "./api";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -27,6 +28,8 @@ export function AdminBannerManageScreen() {
 
   // 헤더 ⋮ > 편집하기로 수정·삭제 버튼을 켠다 — 평소에는 목록만 깔끔하게 보인다.
   const [editing, setEditing] = useState(false);
+  // 한 건을 수정해 저장하고 돌아오면 편집 모드를 자동으로 끝낸다 (SCRUM-323). 삭제는 유지한다.
+  useExitEditingAfterSave("banner", setEditing);
   useLayoutEffect(() => {
     navigation.setOptions({
       header: () =>

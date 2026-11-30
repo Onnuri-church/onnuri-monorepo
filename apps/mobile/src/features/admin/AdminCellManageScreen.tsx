@@ -3,6 +3,7 @@ import { useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Header } from "../../shared/components/base/Header";
+import { useExitEditingAfterSave } from "../../shared/utils/editSession";
 import { CellManageList } from "./components/CellManageList";
 
 // 마이페이지 관리자 메뉴 > 셀 관리 — 생성은 목록 끝의 점선 행(2026-09-21 A안 시안,
@@ -12,6 +13,8 @@ export function AdminCellManageScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation();
   const [editing, setEditing] = useState(false);
+  // 한 건을 수정해 저장하고 돌아오면 편집 모드를 자동으로 끝낸다 (SCRUM-323). 삭제는 유지한다.
+  useExitEditingAfterSave("cell", setEditing);
 
   useLayoutEffect(() => {
     navigation.setOptions({

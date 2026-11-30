@@ -12,6 +12,7 @@ import { TextField } from "../../shared/components/base/TextField";
 import { useDiscardGuard, useFormDirty } from "../../shared/hooks/useDiscardGuard";
 import { useSubmitLock } from "../../shared/hooks/useSubmitLock";
 import type { RootStackParamList } from "../../shared/types/navigation";
+import { markEditSaved } from "../../shared/utils/editSession";
 import { useCreateHomeBanner, useHomeBanners, useUpdateHomeBanner } from "./api";
 import { RadioOption } from "./components/RadioOption";
 import { KeyboardAvoidingContainer } from "../../shared/components/base/KeyboardAvoidingContainer";
@@ -86,6 +87,7 @@ export function AdminBannerFormScreen() {
           passage: passage.trim(),
           ...(imageUrl !== undefined && { imageUrl }),
         });
+        markEditSaved("banner");
         navigation.goBack();
         return;
       }
