@@ -88,14 +88,8 @@ export class TeamsService {
   // 팀 생성 (관리자 전용) — 팀장 지정은 LEADER 멤버십 한 줄로 표현한다.
   async create(dto: CreateTeamDto): Promise<{ id: string }> {
     await this.assertUsersExist(dto.leaderIds);
-    const duplicated = await this.prisma.team.findUnique({
-      where: { name: dto.name },
-      select: { id: true },
-    });
-    if (duplicated)
-      throw new BadRequestException('같은 이름의 팀이 이미 있습니다.');
-
     const team = await this.prisma.$transaction(async (tx) => {
+      await this.claimName(tx, dto.name);
       const created = await tx.team.create({
         data: {
           name: dto.name,
@@ -122,6 +116,7 @@ export class TeamsService {
     if (dto.leaderIds) await this.assertUsersExist(dto.leaderIds);
 
     await this.prisma.$transaction(async (tx) => {
+      if (dto.name !== undefined) await this.claimName(tx, dto.name, id);
       await tx.team.update({
         where: { id },
         data: {
@@ -200,6 +195,30 @@ export class TeamsService {
         },
       });
     }
+  }
+
+  // 팀 이름은 DB에서 유일해야 하는데(name @unique), 삭제한 팀도 기록 보존을 위해 줄이 남아
+  // 이름을 계속 쥐고 있다. 그래서 삭제한 팀과 같은 이름으로 만들거나 바꾸면 DB가 거절해
+  // 이유 없는 500이 났다 (SCRUM-324). 쓰려는 이름을 삭제된 팀이 쥐고 있으면 그 팀 이름 뒤에
+  // 표시를 붙여 자리를 비우고, 살아 있는 다른 팀이 쓰고 있으면 이유를 알려 준다.
+  // exceptId는 이름을 바꾸는 팀 자신 — 같은 이름으로 다시 저장하는 것은 중복이 아니다.
+  private async claimName(
+    tx: Prisma.TransactionClient,
+    name: string,
+    exceptId?: string,
+  ) {
+    const holder = await tx.team.findUnique({
+      where: { name },
+      select: { id: true, deletedAt: true },
+    });
+    if (!holder || holder.id === exceptId) return;
+    if (holder.deletedAt === null) {
+      throw new BadRequestException('같은 이름의 팀이 이미 있습니다.');
+    }
+    await tx.team.update({
+      where: { id: holder.id },
+      data: { name: `${name} (삭제됨·${holder.id.slice(-6)})` },
+    });
   }
 
   private async assertTeamExists(id: string) {
