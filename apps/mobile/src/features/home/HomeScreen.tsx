@@ -38,6 +38,7 @@ import { QtShareRow } from "./components/QtShareRow";
 import { SectionHeader } from "./components/SectionHeader";
 import { WeeklySermonBanner } from "./components/WeeklySermonBanner";
 import { ThemedRefreshControl } from "../../shared/components/base/ThemedRefreshControl";
+import { showLoginRequired } from "../../shared/utils/loginRequired";
 
 // 화면 좌우 여백 (시안 확정값 20). 기도제목 캐러셀은 한 장 폭을 이 값에서 계산한다.
 const SCREEN_PADDING = 20;
@@ -68,11 +69,7 @@ export function HomeScreen() {
   // 기도제목·큐티나눔은 로그인한 회원만 본다 (2026-10-13) — 게스트에겐 목록 대신 로그인 안내를 보여준다.
   const isGuest = useAuthStore((state) => state.session.status !== "authenticated");
   const handleLoginRequiredPress = () => {
-    Alert.alert(t("로그인이 필요해요"), t("로그인 후 볼 수 있어요."), [
-      { text: t("취소"), style: "cancel" },
-      // 게스트 세션을 끝내면 RootNavigator가 로그인 화면으로 전환한다 (뒤로가기로 게스트 복귀).
-      { text: t("로그인하기"), onPress: () => useAuthStore.getState().startLoginFromGuest() },
-    ]);
+    showLoginRequired(t("로그인 후 볼 수 있어요."));
   };
 
   // 홈 배너 — 관리자가 홈 배너 관리에서 등록한 최신 1건 (사진 위에 시리즈·구절·제목이 올라가는 말씀 배너).
