@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
+import { markEditSaved } from "../../shared/utils/editSession";
 import { useCreateTeam, useTeamDetail, useUpdateTeam } from "./api";
 import { showRequestError } from "../../shared/api/requestErrorAlert";
 import { uploadImage } from "../../shared/api/upload";
@@ -121,6 +122,7 @@ export function TeamFormScreen() {
       };
       if (teamId) {
         await updateTeam.mutateAsync(body);
+        markEditSaved("team");
       } else {
         await createTeam.mutateAsync(body);
       }

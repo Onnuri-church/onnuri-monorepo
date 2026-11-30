@@ -14,6 +14,7 @@ import { Icon, isIconName } from "../../shared/components/base/Icon";
 import { Skeleton } from "../../shared/components/base/Skeleton";
 import { useHideTabBarOnScroll } from "../../shared/hooks/useHideTabBarOnScroll";
 import type { RootStackParamList } from "../../shared/types/navigation";
+import { useExitEditingAfterSave } from "../../shared/utils/editSession";
 import { useMe } from "../profile/useMe";
 import { usePullToRefresh } from "../../shared/hooks/usePullToRefresh";
 import { ThemedRefreshControl } from "../../shared/components/base/ThemedRefreshControl";
@@ -39,6 +40,8 @@ export function TeamStoryScreen() {
   const [pendingTeamId, setPendingTeamId] = useState<string | null>(null);
   // 관리자만 — 헤더 ⋮ > 편집하기로 켜면 행마다 수정·삭제 아이콘이 나온다.
   const [editing, setEditing] = useState(false);
+  // 한 건을 수정해 저장하고 돌아오면 편집 모드를 자동으로 끝낸다 (SCRUM-323). 삭제는 유지한다.
+  useExitEditingAfterSave("team", setEditing);
 
   useLayoutEffect(() => {
     if (!canManage) return;
