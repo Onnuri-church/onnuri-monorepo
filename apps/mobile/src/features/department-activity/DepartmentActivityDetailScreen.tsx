@@ -54,6 +54,7 @@ import { usePostViewerMenu } from "../report/usePostViewerMenu";
 import { LinkifiedText } from "../team-space/components/LinkifiedText";
 import { usePhotoRatio } from "../../shared/hooks/usePhotoRatio";
 import { showLoginRequired } from "../../shared/utils/loginRequired";
+import { LoopingPhotoStrip } from "../../shared/components/composed/LoopingPhotoStrip";
 
 // 이모지를 눌렀을 때의 결과를 서버 응답 전에 미리 계산한다 — 내가 이미 단 이모지면 하나 줄이고
 // (0이 되면 칩을 없앤다), 아니면 하나 늘린다. 순서는 서버 응답이 오면 그쪽으로 맞춰진다.
@@ -347,27 +348,15 @@ export function DepartmentActivityDetailScreen() {
       >
         {photos.length > 0 ? (
           <View>
-            <ScrollView
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              // 관성이 안 붙는 느린 스와이프에도 점이 따라오도록 onScroll로 계산 (셀 소식 상세와 동일)
-              scrollEventThrottle={16}
-              onScroll={(event) =>
-                setPhotoIndex(Math.round(event.nativeEvent.contentOffset.x / photoWidth))
-              }
-            >
-              {photos.map((url, index) => (
-                <Pressable key={url} onPress={() => setViewerIndex(index)}>
-                  <Image
-                    source={{ uri: url }}
-                    style={{ width: photoWidth, aspectRatio: photoRatio }}
-                    className="bg-background-assistive"
-                    resizeMode="contain"
-                  />
-                </Pressable>
-              ))}
-            </ScrollView>
+            {/* 마지막 장에서 더 넘기면 첫 장으로 이어진다 (SCRUM-327) */}
+            <LoopingPhotoStrip
+              urls={photos}
+              width={photoWidth}
+              ratio={photoRatio}
+              imageClassName="bg-background-assistive"
+              onIndexChange={setPhotoIndex}
+              onPressPhoto={setViewerIndex}
+            />
             {photos.length > 1 && (
               <PageIndicator className="mt-2.5" count={photos.length} current={photoIndex} />
             )}
