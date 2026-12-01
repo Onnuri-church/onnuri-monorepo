@@ -47,6 +47,8 @@ function useRoomsMutation<TInput, TOutput>(mutationFn: (input: TInput) => Promis
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["leader-rooms"] });
       void queryClient.invalidateQueries({ queryKey: ["leader-room"] });
+      // 초대·내보내기 안내 메시지가 대화에 바로 보이게 대화도 다시 받는다 (SCRUM-328, 팀 단톡방과 동일).
+      void queryClient.invalidateQueries({ queryKey: ["chat", "leader"] });
     },
   });
 }

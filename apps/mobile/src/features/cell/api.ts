@@ -190,6 +190,9 @@ export function useFollowerNotes(cellId: string) {
       apiClient
         .get<FollowerNoteInfo[]>(`/cells/${cellId}/follower-notes`)
         .then((res) => res.data),
+    // 다른 사람이 단 댓글·새 노트가 화면을 열어 둔 채로도 보이게 주기적으로 다시 받는다 (SCRUM-328).
+    // 내가 쓴 댓글은 보내는 즉시 화면에 먼저 그려서 이 주기와 상관없다.
+    refetchInterval: 15000,
   });
 }
 
