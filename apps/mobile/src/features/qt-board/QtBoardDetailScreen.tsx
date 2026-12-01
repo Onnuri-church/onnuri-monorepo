@@ -17,6 +17,7 @@ import { Avatar } from "../../shared/components/base/Avatar";
 import { usePostViewerMenu } from "../report/usePostViewerMenu";
 import { usePhotoRatio } from "../../shared/hooks/usePhotoRatio";
 import { ChatImageViewer } from "../chat/components/ChatImageViewer";
+import { LoopingPhotoStrip } from "../../shared/components/composed/LoopingPhotoStrip";
 
 // 본문사진 캐러셀의 좌우 여백. 아래 ScrollView의 mx-5(한 칸 4px × 5)와 같은 값이어야 한다 —
 // 사진 폭을 여기서 빼서 계산하므로 한쪽만 바꾸면 페이징이 어긋난다.
@@ -188,28 +189,19 @@ export function QtBoardDetailScreen() {
                     pagingEnabled는 스크롤뷰 폭 단위로 멈추므로 사진 한 장의 폭도 같아야
                     딱 떨어진다 — 안 맞으면 넘길 때마다 어긋난 만큼 밀린다. */}
                 {data.imageUrls.length > 0 && (
-                    <ScrollView
-                        horizontal
-                        pagingEnabled
-                        showsHorizontalScrollIndicator={false}
+                    // 사진은 자르지 않고 첫 사진의 비율에 맞춘 칸에 넣는다. 누르면 크게 본다 (SCRUM-312).
+                    // 마지막 장에서 더 넘기면 첫 장으로 이어진다 (SCRUM-327).
+                    <LoopingPhotoStrip
+                        urls={data.imageUrls}
+                        width={imageSize}
+                        ratio={photoRatio}
+                        imageClassName="bg-background-muted"
                         className="mx-5 mb-20"
-                        // 사진과 같은 높이를 직접 준다. 가로 스크롤뷰는 높이를 안 주면
-                        // 내용에 맞춰지길 기대하게 되는데, 세로 스크롤뷰 안에서는 그 계산이
-                        // 어긋나기 쉬워 정사각형이 깨진다.
+                        // 사진과 같은 높이를 직접 준다. 가로 스크롤뷰는 높이를 안 주면 내용에 맞춰지길
+                        // 기대하게 되는데, 세로 스크롤뷰 안에서는 그 계산이 어긋나기 쉽다.
                         style={{height: imageSize / photoRatio}}
-                    >
-                        {/* 사진은 자르지 않고 첫 사진의 비율에 맞춘 칸에 넣는다. 누르면 크게 본다 (SCRUM-312). */}
-                        {data.imageUrls.map((url, index) => (
-                            <Pressable key={url} onPress={() => setViewerIndex(index)}>
-                                <Image
-                                    source={{uri: url}}
-                                    resizeMode="contain"
-                                    className="bg-background-muted"
-                                    style={{width: imageSize, height: imageSize / photoRatio}}
-                                />
-                            </Pressable>
-                        ))}
-                    </ScrollView>
+                        onPressPhoto={setViewerIndex}
+                    />
                 )}
             </ScrollView>
 

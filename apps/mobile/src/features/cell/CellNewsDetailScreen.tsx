@@ -50,6 +50,7 @@ import { useReport } from "../report/useReport";
 import { LinkifiedText } from "../team-space/components/LinkifiedText";
 import { ChatImageViewer } from "../chat/components/ChatImageViewer";
 import { usePhotoRatio } from "../../shared/hooks/usePhotoRatio";
+import { LoopingPhotoStrip } from "../../shared/components/composed/LoopingPhotoStrip";
 
 // 셀 소식 상세 (시안: 사진 + 작성자 + 제목/본문 + 하트 + 댓글) — /posts/cell-news/:id 실데이터.
 export function CellNewsDetailScreen() {
@@ -172,28 +173,16 @@ export function CellNewsDetailScreen() {
               없으면 회색 자리 유지 */}
           {news.imageUrls.length > 0 ? (
             <View className="mx-5 mt-1">
-              <ScrollView
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                // 관성이 안 붙는 느린 스와이프에도 점이 따라오도록 onScroll로 계산 (ImagePager와 동일)
-                scrollEventThrottle={16}
-                onScroll={(event) =>
-                  setPhotoIndex(Math.round(event.nativeEvent.contentOffset.x / photoWidth))
-                }
-              >
-                {/* 사진은 자르지 않고 전체를 보여준다(contain). 누르면 크게 본다 (SCRUM-306). */}
-                {news.imageUrls.map((url, index) => (
-                  <Pressable key={url} onPress={() => setViewerIndex(index)}>
-                    <Image
-                      source={{ uri: url }}
-                      className="bg-background-muted"
-                      style={{ width: photoWidth, aspectRatio: photoRatio }}
-                      resizeMode="contain"
-                    />
-                  </Pressable>
-                ))}
-              </ScrollView>
+              {/* 사진은 자르지 않고 전체를 보여준다(contain). 누르면 크게 본다 (SCRUM-306).
+                  마지막 장에서 더 넘기면 첫 장으로 이어진다 (SCRUM-327). */}
+              <LoopingPhotoStrip
+                urls={news.imageUrls}
+                width={photoWidth}
+                ratio={photoRatio}
+                imageClassName="bg-background-muted"
+                onIndexChange={setPhotoIndex}
+                onPressPhoto={setViewerIndex}
+              />
               {news.imageUrls.length > 1 && (
                 <PageIndicator
                   className="mt-2.5"
