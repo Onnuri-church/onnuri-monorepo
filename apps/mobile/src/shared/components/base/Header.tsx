@@ -5,6 +5,7 @@ import { Alert, Pressable, Text, View, useWindowDimensions } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useUnreadNotificationCount } from "../../api/notifications";
+import { useHasUnreadChats } from "../../../features/chat/useHasUnreadChats";
 import { useAuthStore } from "../../store/useAuthStore";
 import { colors } from "../../theme/tokens";
 import { useThemeColors } from "../../theme/useThemeColors";
@@ -23,6 +24,23 @@ export function NotificationBell({ size = 28 }: { size?: number }) {
     <View>
       <Icon name="bell" size={size} color={colors.icon.strong} />
       {(data?.count ?? 0) > 0 && (
+        <View
+          className="absolute rounded-full border border-background-normal bg-semantic-danger"
+          style={{ top: 1, right: 1, width: 9, height: 9 }}
+        />
+      )}
+    </View>
+  );
+}
+
+// 채팅 아이콘 + 안 읽은 메시지 빨간 점 (SCRUM-329). 내가 들어가 있는 단톡방 중 하나라도 안 읽은
+// 메시지가 있으면 점을 찍는다 — 벨의 점과 같은 모양이다. 게스트는 방이 없어 점이 안 찍힌다.
+function ChatIconWithDot({ size = 28 }: { size?: number }) {
+  const hasUnread = useHasUnreadChats();
+  return (
+    <View>
+      <Icon name="chat" size={size} color={colors.icon.strong} />
+      {hasUnread && (
         <View
           className="absolute rounded-full border border-background-normal bg-semantic-danger"
           style={{ top: 1, right: 1, width: 9, height: 9 }}
@@ -196,7 +214,7 @@ export function Header(props: HeaderProps) {
                   }
                   hitSlop={8}
                 >
-                  <Icon name="chat" size={28} color={colors.icon.strong} />
+                  <ChatIconWithDot />
                 </PressableScale>
               </View>
             </>
