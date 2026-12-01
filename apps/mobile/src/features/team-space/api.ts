@@ -145,6 +145,9 @@ function useRoomsMutation<TInput>(mutationFn: (input: TInput) => Promise<unknown
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["chat-rooms"] });
       void queryClient.invalidateQueries({ queryKey: ["chat-room"] });
+      // 멤버를 넣거나 내보내면 서버가 대화에 "○○이 △△을 초대했어요" 안내를 남긴다. 대화는 몇 초마다
+      // 새로 받지만 그 사이에 돌아오면 안내가 늦게 보였다 (SCRUM-328) — 대화도 바로 다시 받는다.
+      void queryClient.invalidateQueries({ queryKey: ["chat", "room"] });
     },
   });
 }

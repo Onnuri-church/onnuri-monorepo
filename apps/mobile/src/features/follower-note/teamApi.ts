@@ -16,6 +16,8 @@ export function useTeamFollowerNotes(teamId: string) {
   return useQuery({
     queryKey: key(teamId),
     queryFn: () => apiClient.get<TeamFollowerNoteInfo[]>(base(teamId)).then((res) => res.data),
+    // 다른 사람이 단 댓글이 화면을 열어 둔 채로도 보이게 한다 (SCRUM-328, 셀 팔로워 노트와 같은 주기).
+    refetchInterval: 15000,
   });
 }
 
