@@ -29,6 +29,22 @@ function correctServiceDate(titleDate: Date, startsAt: Date): Date {
   return diff > 7 * DAY_MS ? broadcastDate : titleDate;
 }
 
+// 예배 하루에 설교 1건(Sermon.serviceId unique)이라 같은 날짜 영상이 둘이면 하나만 남긴다 —
+// 방송 중인 영상이 먼저고, 없으면 나중에 시작한 영상(방송이 끊겨 다시 켠 날은 나중 방송).
+// 둘 다 저장하면 서로 덮어써서 주기마다 라이브 상태가 뒤집히고 알림이 반복됐다 (SCRUM-329).
+export function pickOnePerDate<T extends { date: Date; isLive: boolean }>(
+  sortedByStart: T[],
+): T[] {
+  const byDate = new Map<number, T>();
+  for (const sermon of sortedByStart) {
+    const key = sermon.date.getTime();
+    const kept = byDate.get(key);
+    if (kept?.isLive && !sermon.isLive) continue;
+    byDate.set(key, sermon);
+  }
+  return [...byDate.values()];
+}
+
 interface PlaylistItemsResponse {
   items: { contentDetails: { videoId: string } }[];
 }
@@ -125,11 +141,9 @@ export class SermonSyncService {
           },
         ];
       })
-      // 예배 하루에 설교 1건(Sermon.serviceId unique). 방송이 끊겨 다시 켠 날은 같은 날짜
-      // 영상이 둘인데, 시작 순으로 덮어써서 나중 방송이 남게 한다.
       .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
 
-    for (const sermon of sermons) {
+    for (const sermon of pickOnePerDate(sermons)) {
       // 회차 관리 기능 전이라 출석 쪽이 '주일예배'라는 임시 이름으로 만들어 둔 회차가 있다 —
       // 영상 제목의 예배명과 실제 방송 시작 시각으로 채운다.
       const service = await this.prisma.worshipService.upsert({
@@ -186,6 +200,16 @@ export class SermonSyncService {
     const uploaded = !sermon.isLive && (!existing || existing.isLive);
     if (!liveStarted && !uploaded) return;
 
+    // 예배 1건에 종류별로 한 번만 — 상태가 다시 뒤집혀도(방송 재시작, 같은 날짜 영상 추가)
+    // 이미 보낸 알림은 또 보내지 않는다 (SCRUM-329).
+    const type = liveStarted ? 'LIVE_START' : 'SERMON_UPLOAD';
+    const linkUrl = `sermon/${sermonId}`;
+    const alreadySent = await this.prisma.notification.findFirst({
+      where: { type, linkUrl },
+      select: { id: true },
+    });
+    if (alreadySent) return;
+
     // 전 회원 대상 — 탈퇴자 제외 (공지와 같은 규칙). 토글을 끈 사람은
     // notifications.service가 푸시만 건너뛰고 알림센터에는 남긴다.
     const users = await this.prisma.user.findMany({
@@ -196,16 +220,16 @@ export class SermonSyncService {
       users.map((user) => user.id),
       liveStarted
         ? {
-            type: 'LIVE_START',
+            type,
             title: '실시간 예배',
             body: `실시간 예배가 시작됐어요: ${sermon.title}`,
-            linkUrl: `sermon/${sermonId}`,
+            linkUrl,
           }
         : {
-            type: 'SERMON_UPLOAD',
+            type,
             title: '말씀영상',
             body: `새 말씀영상이 올라왔어요: ${sermon.title}`,
-            linkUrl: `sermon/${sermonId}`,
+            linkUrl,
           },
     );
   }
