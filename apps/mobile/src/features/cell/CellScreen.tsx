@@ -6,8 +6,10 @@ import { FlatList, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TAB_BAR_HEIGHT } from "../../shared/components/base/BottomNav";
+import { Button } from "../../shared/components/base/Button";
 import { Header } from "../../shared/components/base/Header";
 import { useHideTabBarOnScroll } from "../../shared/hooks/useHideTabBarOnScroll";
+import { useAuthStore } from "../../shared/store/useAuthStore";
 import type { RootStackParamList } from "../../shared/types/navigation";
 import { useExitEditingAfterSave } from "../../shared/utils/editSession";
 import { CellManageList } from "../admin/components/CellManageList";
@@ -27,6 +29,7 @@ export function CellScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const handleHideTabBarScroll = useHideTabBarOnScroll();
+  const isGuest = useAuthStore((state) => state.session.status === "guest");
   // 셀이 적어 목록이 화면보다 짧아도 살짝 스크롤돼 탭바가 숨겨지게 최소 높이를 잡는다.
   const [listHeight, setListHeight] = useState(0);
 
@@ -70,6 +73,28 @@ export function CellScreen() {
   // GET /cells는 프로필 설정 선택지라 전체 셀을 주지만, 여기서는 내 셀만 거른다.
   // 활동이 끝난 셀은 목록에 안 오므로 소속이 있어도 안내 화면이 뜬다 (기존 목록과 같은 동작).
   const myCells = (cells ?? []).filter((cell) => cell.id === me?.cell?.id);
+
+  // 아이폰의 시스템 탭바는 탭 누름을 막을 수 없어 게스트도 이 화면에 들어온다 (SCRUM-331) —
+  // 안드로이드는 BottomNav가 누르는 순간 로그인 안내를 띄우고 이동을 막는다. 여기서는 같은
+  // 안내를 화면 안에 두고, 버튼으로 로그인 화면에 보낸다 (마이페이지 게스트 버튼과 같은 동작).
+  if (isGuest) {
+    return (
+      <View className="flex-1 bg-background-normal" style={{ paddingTop: insets.top }}>
+        <View className="h-14 items-center justify-center">
+          <Text className="text-heading-small text-text-normal">{t("내 셀")}</Text>
+        </View>
+        <View className="flex-1 justify-center gap-5 px-5 pb-20">
+          <Text className="text-center text-body-medium text-text-alternative">
+            {t("셀 페이지는 로그인 후 이용할 수 있어요.")}
+          </Text>
+          <Button
+            label={t("로그인 · 회원 가입하기")}
+            onPress={() => useAuthStore.getState().startLoginFromGuest()}
+          />
+        </View>
+      </View>
+    );
+  }
 
   if (isAdmin) {
     return (
