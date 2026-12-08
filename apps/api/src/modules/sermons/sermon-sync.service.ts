@@ -9,9 +9,10 @@ import { parseSermonTitle } from './youtube-title';
 
 const YOUTUBE_API = 'https://www.googleapis.com/youtube/v3';
 // 부산온누리교회 청년부 채널(UCOZOLIcsjvKYIk3TrzHGgVA)의 업로드 재생목록 — 채널 ID의 UC를 UU로 바꾼 값.
-// search.list(100유닛) 대신 이걸 읽으면 한 번에 1유닛이라 5분 주기로 돌려도 일일 할당량(1만)에 한참 못 미친다.
+// search.list(100유닛) 대신 이걸 읽으면 한 번에 1유닛이다 — videos.list 1유닛과 합쳐 주기당 2유닛,
+// 1분 주기로 돌려도 하루 2,880유닛이라 일일 할당량(1만) 안이다.
 const UPLOADS_PLAYLIST_ID = 'UUOZOLIcsjvKYIk3TrzHGgVA';
-// 최근 업로드 한 페이지만 본다 — 매주 1~2개 올라오므로 5분 주기에서 놓칠 일이 없다.
+// 최근 업로드 한 페이지만 본다 — 매주 1~2개 올라오므로 1분 주기에서 놓칠 일이 없다.
 const PAGE_SIZE = 50;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -84,7 +85,9 @@ export class SermonSyncService {
 
   // 서버 안에서 돈다 — Render 무료 인스턴스는 잠들어 있는 동안 건너뛰지만, 출시 때 상시 가동으로
   // 올리면 정상 주기가 된다 (ARCHITECTURE.md Deployment).
-  @Cron(CronExpression.EVERY_5_MINUTES)
+  // 방송 시작 시각이 일정하지 않아 시간표를 두지 않고 1분마다 본다 — 라이브 알림이 최대 1분 늦는다.
+  // 주기가 짧아져도 알림은 notifyIfNeeded의 중복 확인으로 예배 1건에 종류별 한 번이다.
+  @Cron(CronExpression.EVERY_MINUTE)
   async sync(): Promise<void> {
     if (!this.apiKey || this.running) return;
     this.running = true;
@@ -183,7 +186,7 @@ export class SermonSyncService {
   }
 
   // 설교 알림 — 설정 토글(실시간 예배 시작 / 말씀영상 업로드)과 1:1. 상태 전환에서만 보내서
-  // 5분 주기가 반복돼도 같은 영상에 같은 종류는 한 번만 나간다.
+  // 주기가 반복돼도 같은 영상에 같은 종류는 한 번만 나간다.
   //  - 라이브 시작: 설교가 live로 처음 등장하거나 live로 바뀜
   //  - 영상 업로드: VOD로 처음 등장하거나, 라이브가 끝나 VOD가 됨(놓친 사람용 다시보기)
   private async notifyIfNeeded(
