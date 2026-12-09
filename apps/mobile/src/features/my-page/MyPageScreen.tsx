@@ -229,8 +229,11 @@ export function MyPageScreen() {
   };
 
   return (
-    <View className="flex-1 bg-background-alternative">
+    // 아이폰 시스템 탭바는 화면의 맨 바깥에 있는 스크롤 뷰만 찾아 스크롤 시 접힌다 (SCRUM-334) —
+    // 스크롤 뷰를 View로 한 겹 감싸면 못 찾아서, 배경색을 ScrollView에 직접 준다 (홈과 같은 구조).
+    <>
       <ScrollView
+        className="flex-1 bg-background-alternative"
         // 탭바가 오버레이라 콘텐츠가 그 뒤로 지나간다 — 로그아웃이 탭바에 가리지 않게
         // 탭바 높이 + 홈 인디케이터만큼 바닥 여백을 준다 (기존 pb-10 포함).
         contentContainerStyle={{
@@ -328,7 +331,6 @@ export function MyPageScreen() {
           </Pressable>
         )}
       </ScrollView>
-
-    </View>
+    </>
   );
 }
