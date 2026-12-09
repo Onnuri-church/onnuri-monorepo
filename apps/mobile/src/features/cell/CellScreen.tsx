@@ -97,27 +97,31 @@ export function CellScreen() {
   }
 
   if (isAdmin) {
+    // 헤더는 위 useLayoutEffect가 등록한다 — 생성은 목록 끝의 점선 "셀 생성" 행 (2026-09-21 시안).
+    // 목록(ScrollView)을 View로 감싸지 않는다 — 아이폰 시스템 탭바가 스크롤 뷰를 못 찾는다 (SCRUM-334).
     return (
-      <View className="flex-1 bg-background-normal">
-        {/* 헤더는 위 useLayoutEffect가 등록한다 — 생성은 목록 끝의 점선 "셀 생성" 행 (2026-09-21 시안) */}
-        <CellManageList
-          editing={editing}
-          bottomInset={TAB_BAR_HEIGHT + insets.bottom}
-          onScroll={handleHideTabBarScroll}
-        />
-      </View>
+      <CellManageList
+        editing={editing}
+        bottomInset={TAB_BAR_HEIGHT + insets.bottom}
+        onScroll={handleHideTabBarScroll}
+      />
     );
   }
 
   return (
-    <View className="flex-1 bg-background-normal" style={{ paddingTop: insets.top }}>
+    // 아이폰 시스템 탭바는 화면의 맨 바깥에 있는 스크롤 뷰만 찾아 스크롤 시 접힌다 (SCRUM-334) —
+    // 스크롤 뷰를 View로 한 겹 감싸면 못 찾아서, 배경색을 스크롤 뷰에 직접 준다 (홈과 같은 구조).
+    <>
       {/* 시안 헤더는 뒤로가기 없는 가운데 타이틀 하나라, main/sub 헤더 대신 직접 그린다
           (마이페이지가 액션 바를 직접 그리는 것과 같은 방식). 타이틀 스타일은 시안 근사(heading-small). */}
-      <View className="h-14 items-center justify-center">
-        <Text className="text-heading-small text-text-normal">{t("내 셀")}</Text>
+      <View className="bg-background-normal" style={{ paddingTop: insets.top }}>
+        <View className="h-14 items-center justify-center">
+          <Text className="text-heading-small text-text-normal">{t("내 셀")}</Text>
+        </View>
       </View>
 
       <FlatList
+        className="flex-1 bg-background-normal"
         data={myCells}
         keyExtractor={(cell) => cell.id}
         contentContainerClassName="px-5 pt-3"
@@ -151,6 +155,6 @@ export function CellScreen() {
           </View>
         }
       />
-    </View>
+    </>
   );
 }

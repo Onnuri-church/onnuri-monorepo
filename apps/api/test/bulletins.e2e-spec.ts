@@ -15,6 +15,8 @@ const EMAIL_DOMAIN = 'bulletins-e2e.test';
 const ADMIN_EMAIL = `admin@${EMAIL_DOMAIN}`;
 const MEMBER_EMAIL = `member@${EMAIL_DOMAIN}`;
 const FIXTURE_DATE = '2001-01-07';
+// 날짜 변경(SCRUM-325) 검증용 — 다음 주 주일.
+const MOVED_DATE = '2001-01-14';
 const IMAGE_URL = img('bulletins-e2e');
 
 const body = {
@@ -35,7 +37,7 @@ describe('Bulletins (e2e)', () => {
   const cleanup = async () => {
     // 이미지는 회차 삭제에 딸려 지워진다 (onDelete: Cascade).
     await prisma.worshipService.deleteMany({
-      where: { date: new Date(FIXTURE_DATE) },
+      where: { date: { in: [new Date(FIXTURE_DATE), new Date(MOVED_DATE)] } },
     });
     await prisma.user.deleteMany({
       where: { email: { endsWith: `@${EMAIL_DOMAIN}` } },
@@ -148,5 +150,70 @@ describe('Bulletins (e2e)', () => {
     expect((detail.body as BulletinDetail).handoutImages).toHaveLength(2);
 
     await request(app.getHttpServer()).get('/bulletins/nope').expect(404);
+  });
+
+  it('수정에서 날짜를 바꾸면 그 날짜로 옮겨지고 예전 id로는 조회되지 않는다 (SCRUM-325)', async () => {
+    const list = await request(app.getHttpServer())
+      .get('/bulletins')
+      .query({ month: '2001.01' })
+      .expect(200);
+    const originalId = (list.body as BulletinListResponse).items[0].id;
+
+    // 날짜를 생략하면 그대로다 — 날짜 칸이 없던 이전 앱 버전의 요청.
+    const same = await request(app.getHttpServer())
+      .patch(`/bulletins/${originalId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        bulletinImageUrls: body.bulletinImageUrls,
+        handoutImageUrls: [],
+      })
+      .expect(200);
+    expect((same.body as BulletinDetail).id).toBe(originalId);
+    expect((same.body as BulletinDetail).date).toBe(FIXTURE_DATE);
+
+    const moved = await request(app.getHttpServer())
+      .patch(`/bulletins/${originalId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        date: MOVED_DATE,
+        bulletinImageUrls: body.bulletinImageUrls,
+        handoutImageUrls: body.handoutImageUrls,
+      })
+      .expect(200);
+    const movedBody = moved.body as BulletinDetail;
+    expect(movedBody.id).not.toBe(originalId);
+    expect(movedBody.date).toBe(MOVED_DATE);
+    expect(movedBody.dateLabel).toBe('2001.01.14 (일)');
+    expect(movedBody.handoutImages).toHaveLength(2);
+
+    await request(app.getHttpServer())
+      .get(`/bulletins/${originalId}`)
+      .expect(404);
+
+    // 원래 날짜에 새 주보를 올린 뒤, 옮긴 주보를 그 날짜로 되돌리려 하면 거부한다.
+    await request(app.getHttpServer())
+      .post('/bulletins')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(body)
+      .expect(201);
+    await request(app.getHttpServer())
+      .patch(`/bulletins/${movedBody.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        date: FIXTURE_DATE,
+        bulletinImageUrls: body.bulletinImageUrls,
+        handoutImageUrls: [],
+      })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .patch(`/bulletins/${movedBody.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        date: '2001-02-30',
+        bulletinImageUrls: body.bulletinImageUrls,
+        handoutImageUrls: [],
+      })
+      .expect(400);
   });
 });
