@@ -967,6 +967,9 @@ model Sermon {
   // 같은 날짜 영상이 서로 덮어썼다. 수동으로 넣은 행은 null일 수 있다.
   youtubeVideoId String?   @unique
   startedAt      DateTime? // 이 영상의 방송 시작(또는 업로드) 시각 — 같은 날 영상들의 순서와 표시용
+  // 영상 제목의 예배명("주일 4부 예배") — 회차(WorshipService.name)는 하루에 하나라 같은 날
+  // 다른 예배(특별 집회)의 영상을 구분하지 못한다. 목록에서 "같은 예배의 최신 영상만" 고를 때 쓴다.
+  serviceName    String?
   liveEndedAt    DateTime? // 라이브가 끝난 것을 처음 본 시각 — 말씀영상 알림을 조금 늦춰 보내는 기준
   thumbnailUrl String?
   isLive       Boolean        @default(false) // 실시간 예배 진행 중 (LIVE 배지)

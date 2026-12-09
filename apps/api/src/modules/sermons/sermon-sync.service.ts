@@ -219,6 +219,7 @@ export class SermonSyncService {
       // serviceId도 매번 쓴다 — 제목의 날짜를 고치면 영상이 맞는 회차로 옮겨 간다.
       const data = {
         serviceId: service.id,
+        serviceName: sermon.serviceName,
         title: sermon.title,
         passage: sermon.passage,
         preacher: sermon.preacher,
