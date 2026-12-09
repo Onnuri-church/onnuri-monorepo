@@ -1,131 +1,123 @@
-import { ConfigService } from '@nestjs/config';
+import {
+  decideSermonNotice,
+  UPLOAD_NOTICE_DELAY_MS,
+  type SermonState,
+} from './sermon-sync.service';
 
-import { type AppConfig } from '../../config/configuration';
-import { NotificationsService } from '../notifications/notifications.service';
-import { PrismaService } from '../prisma/prisma.service';
-import { pickOnePerDate, SermonSyncService } from './sermon-sync.service';
+const NOW = new Date('2026-12-13T05:30:00Z'); // 주일 오후 2:30 (KST)
+const minutesAgo = (minutes: number) =>
+  new Date(NOW.getTime() - minutes * 60 * 1000);
 
-const day = (d: number) => new Date(Date.UTC(2026, 11, d));
-const video = (id: string, d: number, isLive: boolean) => ({
+const sermon = (id: string, patch: Partial<SermonState> = {}): SermonState => ({
   id,
-  date: day(d),
-  isLive,
+  title: `설교 ${id}`,
+  isLive: false,
+  startedAt: minutesAgo(30),
+  liveEndedAt: null,
+  deletedAt: null,
+  ...patch,
 });
+const NOT_SENT = { liveStart: false, upload: false };
 
-describe('pickOnePerDate', () => {
-  it('날짜가 다른 영상은 모두 남긴다', () => {
-    const picked = pickOnePerDate([
-      video('a', 6, false),
-      video('b', 13, false),
-    ]);
-    expect(picked.map((v) => v.id)).toEqual(['a', 'b']);
+describe('decideSermonNotice — 설교 알림은 예배 1건에 종류별 한 번 (SCRUM-329·330)', () => {
+  it('방송 중인 영상이 있고 아직 안 보냈으면 실시간 예배 알림', () => {
+    expect(
+      decideSermonNotice([sermon('a', { isLive: true })], NOT_SENT, NOW),
+    ).toEqual({ type: 'LIVE_START', sermonId: 'a', title: '설교 a' });
   });
 
-  it('같은 날짜에 방송 중인 영상과 업로드 영상이 있으면 방송 중인 것만 남긴다', () => {
-    const picked = pickOnePerDate([
-      video('live', 6, true),
-      video('vod', 6, false),
-    ]);
-    expect(picked.map((v) => v.id)).toEqual(['live']);
+  it('실시간 예배 알림을 이미 보냈으면 주기가 다시 돌아도 보내지 않는다', () => {
+    expect(
+      decideSermonNotice(
+        [sermon('a', { isLive: true })],
+        { liveStart: true, upload: false },
+        NOW,
+      ),
+    ).toBeNull();
   });
 
-  it('업로드 영상이 먼저 시작했어도 방송 중인 것이 남는다', () => {
-    const picked = pickOnePerDate([
-      video('vod', 6, false),
-      video('live', 6, true),
-    ]);
-    expect(picked.map((v) => v.id)).toEqual(['live']);
+  it('방송이 끊긴 직후에는 말씀영상 알림을 보내지 않고 기다린다', () => {
+    expect(
+      decideSermonNotice(
+        [sermon('a', { liveEndedAt: minutesAgo(3) })],
+        { liveStart: true, upload: false },
+        NOW,
+      ),
+    ).toBeNull();
   });
 
-  it('둘 다 방송이 끝났으면 나중에 시작한 영상이 남는다', () => {
-    const picked = pickOnePerDate([
-      video('first', 6, false),
-      video('second', 6, false),
-    ]);
-    expect(picked.map((v) => v.id)).toEqual(['second']);
-  });
-});
-
-// notifyIfNeeded는 private이라 테스트에서만 이 모양으로 꺼내 쓴다.
-type NotifyIfNeeded = (
-  sermon: { title: string; startsAt: Date; isLive: boolean },
-  existing: { isLive: boolean; deletedAt: Date | null } | null,
-  sermonId: string,
-) => Promise<void>;
-
-describe('설교 알림 중복 방지 (SCRUM-329)', () => {
-  const findFirst = jest.fn();
-  const findMany = jest.fn();
-  const notify = jest.fn();
-
-  const makeNotifyIfNeeded = (): NotifyIfNeeded => {
-    const service = new SermonSyncService(
-      {
-        notification: { findFirst },
-        user: { findMany },
-      } as unknown as PrismaService,
-      { notify } as unknown as NotificationsService,
-      { get: () => ({ apiKey: null }) } as unknown as ConfigService<
-        AppConfig,
-        true
-      >,
-    );
-    const target = service as unknown as { notifyIfNeeded: NotifyIfNeeded };
-    return (sermon, existing, sermonId) =>
-      target.notifyIfNeeded(sermon, existing, sermonId);
-  };
-
-  const live = {
-    title: '우리의 마지막 말',
-    startsAt: new Date(),
-    isLive: true,
-  };
-  const vod = { ...live, isLive: false };
-
-  beforeEach(() => {
-    jest.resetAllMocks();
-    findFirst.mockResolvedValue(null);
-    findMany.mockResolvedValue([{ id: 'u1' }, { id: 'u2' }]);
+  it('방송이 끝나고 기다리는 시간이 지나면 말씀영상 알림을 보낸다', () => {
+    const ended = new Date(NOW.getTime() - UPLOAD_NOTICE_DELAY_MS);
+    expect(
+      decideSermonNotice(
+        [sermon('a', { liveEndedAt: ended })],
+        { liveStart: true, upload: false },
+        NOW,
+      ),
+    ).toEqual({ type: 'SERMON_UPLOAD', sermonId: 'a', title: '설교 a' });
   });
 
-  it('방송이 처음 시작되면 실시간 예배 알림을 한 번 보낸다', async () => {
-    await makeNotifyIfNeeded()(live, null, 's1');
+  it('방송이 여러 번 끊겨 다시 켜져도 실시간 예배 알림은 다시 보내지 않는다', () => {
+    const sermons = [
+      sermon('a', { startedAt: minutesAgo(40), liveEndedAt: minutesAgo(30) }),
+      sermon('b', { startedAt: minutesAgo(28), liveEndedAt: minutesAgo(15) }),
+      sermon('c', { startedAt: minutesAgo(12), isLive: true }),
+    ];
+    expect(
+      decideSermonNotice(sermons, { liveStart: true, upload: false }, NOW),
+    ).toBeNull();
+  });
 
-    expect(findFirst).toHaveBeenCalledWith({
-      where: { type: 'LIVE_START', linkUrl: 'sermon/s1' },
-      select: { id: true },
+  it('끊긴 영상이 있어도 다른 영상이 방송 중이면 말씀영상 알림을 보내지 않는다', () => {
+    const sermons = [
+      sermon('a', { startedAt: minutesAgo(40), liveEndedAt: minutesAgo(30) }),
+      sermon('b', { startedAt: minutesAgo(28), isLive: true }),
+    ];
+    // 실시간 예배 알림도 이미 나갔으므로 아무것도 보내지 않는다.
+    expect(
+      decideSermonNotice(sermons, { liveStart: true, upload: false }, NOW),
+    ).toBeNull();
+  });
+
+  it('여러 번 끊긴 방송이 모두 끝나면 가장 나중 영상으로 말씀영상 알림을 한 번 보낸다', () => {
+    const sermons = [
+      sermon('a', { startedAt: minutesAgo(90), liveEndedAt: minutesAgo(80) }),
+      sermon('b', { startedAt: minutesAgo(78), liveEndedAt: minutesAgo(60) }),
+      sermon('c', { startedAt: minutesAgo(58), liveEndedAt: minutesAgo(11) }),
+    ];
+    expect(
+      decideSermonNotice(sermons, { liveStart: true, upload: false }, NOW),
+    ).toEqual({ type: 'SERMON_UPLOAD', sermonId: 'c', title: '설교 c' });
+    expect(
+      decideSermonNotice(sermons, { liveStart: true, upload: true }, NOW),
+    ).toBeNull();
+  });
+
+  it('라이브 없이 올라온 영상은 기다리지 않고 말씀영상 알림을 보낸다', () => {
+    expect(decideSermonNotice([sermon('a')], NOT_SENT, NOW)).toEqual({
+      type: 'SERMON_UPLOAD',
+      sermonId: 'a',
+      title: '설교 a',
     });
-    expect(notify).toHaveBeenCalledTimes(1);
-    expect(notify).toHaveBeenCalledWith(
-      ['u1', 'u2'],
-      expect.objectContaining({ type: 'LIVE_START', linkUrl: 'sermon/s1' }),
-    );
   });
 
-  it('같은 예배에 실시간 예배 알림을 이미 보냈으면 다시 보내지 않는다', async () => {
-    findFirst.mockResolvedValue({ id: 'n1' });
-
-    await makeNotifyIfNeeded()(live, { isLive: false, deletedAt: null }, 's1');
-
-    expect(notify).not.toHaveBeenCalled();
+  it('관리자가 지운 영상은 없는 것으로 본다', () => {
+    expect(
+      decideSermonNotice(
+        [sermon('a', { isLive: true, deletedAt: NOW })],
+        NOT_SENT,
+        NOW,
+      ),
+    ).toBeNull();
   });
 
-  it('같은 예배에 말씀영상 알림을 이미 보냈으면 다시 보내지 않는다', async () => {
-    findFirst.mockResolvedValue({ id: 'n2' });
-
-    await makeNotifyIfNeeded()(vod, { isLive: true, deletedAt: null }, 's1');
-
-    expect(findFirst).toHaveBeenCalledWith({
-      where: { type: 'SERMON_UPLOAD', linkUrl: 'sermon/s1' },
-      select: { id: true },
-    });
-    expect(notify).not.toHaveBeenCalled();
-  });
-
-  it('상태가 그대로면 확인도 발송도 하지 않는다', async () => {
-    await makeNotifyIfNeeded()(live, { isLive: true, deletedAt: null }, 's1');
-
-    expect(findFirst).not.toHaveBeenCalled();
-    expect(notify).not.toHaveBeenCalled();
+  it('방송 시작 3일이 지난 영상은 알리지 않는다', () => {
+    expect(
+      decideSermonNotice(
+        [sermon('a', { startedAt: minutesAgo(4 * 24 * 60) })],
+        NOT_SENT,
+        NOW,
+      ),
+    ).toBeNull();
   });
 });

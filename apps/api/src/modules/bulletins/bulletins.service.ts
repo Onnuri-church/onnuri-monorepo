@@ -35,13 +35,19 @@ const SERVICE_SELECT = {
     take: 1,
   },
   // 카드 제목은 같은 날 설교 제목을 빌려 쓴다 — 주보 등록 화면에 제목 입력이 없어서다.
-  sermon: { select: { title: true, deletedAt: true } },
+  // 같은 날 영상이 여럿이면(SCRUM-330) 지우지 않은 것 중 가장 나중에 시작한 영상의 제목을 쓴다.
+  sermons: {
+    where: { deletedAt: null },
+    select: { title: true },
+    orderBy: { startedAt: 'desc' as const },
+    take: 1,
+  },
 } as const;
 
 type ServiceRow = {
   id: string;
   date: Date;
-  sermon: { title: string; deletedAt: Date | null } | null;
+  sermons: { title: string }[];
   images?: { id: string; kind: string }[];
 };
 
@@ -63,7 +69,7 @@ export class BulletinsService {
       id: row.id,
       dateLabel: toDateWithWeekdayLabel(row.date),
       // 설교영상이 아직 안 올라왔거나 관리자가 지운 영상이면 제목이 없다.
-      title: row.sermon && !row.sermon.deletedAt ? row.sermon.title : null,
+      title: row.sermons[0]?.title ?? null,
       hasHandout: (row.images ?? []).some((image) => image.kind === 'HANDOUT'),
     };
   }
