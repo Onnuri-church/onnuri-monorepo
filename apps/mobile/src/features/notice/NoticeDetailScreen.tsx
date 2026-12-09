@@ -9,6 +9,7 @@ import { AppDialog, type AppDialogRef } from "../../shared/components/base/AppDi
 import { Header } from "../../shared/components/base/Header";
 import type { RootStackParamList } from "../../shared/types/navigation";
 import { useMe } from "../profile/useMe";
+import { LinkifiedText } from "../team-space/components/LinkifiedText";
 import { toNoticeDateLabel, useDeleteNotice, useNotice } from "./api";
 
 // 공지 상세 — 공지 한 건을 직접 받는다 (목록은 쪽 단위라 캐시에 없을 수 있다).
@@ -96,7 +97,7 @@ export function NoticeDetailScreen() {
       )}
 
       {notice.content !== null && (
-        <Text className="mt-5 text-body-medium text-text-neutral">{notice.content}</Text>
+        <LinkifiedText text={notice.content} className="mt-5 text-body-medium text-text-neutral" />
       )}
     </ScrollView>
 
