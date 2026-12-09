@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  ValidateIf,
 } from 'class-validator';
 import { IsYmdDate } from '../../../common/validators/is-ymd-date';
 
@@ -52,4 +53,9 @@ export class UpdateAdminMemberDto {
   @IsOptional()
   @IsIn(['GENERAL', 'TEAM_LEADER', 'CELL_LEADER'])
   role?: 'GENERAL' | 'TEAM_LEADER' | 'CELL_LEADER';
+
+  // 청년부 1부·2부 직접 지정 (SCRUM-292) — 생략 = 유지, null = 자동 계산으로 되돌림.
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsIn(['PART_1', 'PART_2'])
+  partOverride?: 'PART_1' | 'PART_2' | null;
 }
