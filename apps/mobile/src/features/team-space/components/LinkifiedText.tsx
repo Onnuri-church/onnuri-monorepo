@@ -1,7 +1,8 @@
 import { Linking, Text } from "react-native";
 
 // 본문 속 http(s) 주소를 눌러서 열 수 있게 파랗게 그린다 (밴드 글처럼).
-const URL_PATTERN = /(https?:\/\/[^\s<>"']+)/g;
+// 주소 끝에 붙은 문장부호(마침표, 쉼표, 닫는 괄호 등)는 주소에 넣지 않는다 — "…/abc)." 처럼 적어도 링크가 깨지지 않게.
+const URL_PATTERN = /(https?:\/\/[^\s<>"']*[^\s<>"'.,!?)\]}])/g;
 
 interface LinkifiedTextProps {
   text: string;
