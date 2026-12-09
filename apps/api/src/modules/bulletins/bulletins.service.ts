@@ -116,6 +116,8 @@ export class BulletinsService {
 
     return {
       ...this.toListItem(row),
+      // @db.Date라 UTC 자정으로 온다 — 앞 10자가 곧 예배일이다.
+      date: row.date.toISOString().slice(0, 10),
       bulletinImages: pick('BULLETIN'),
       handoutImages: pick('HANDOUT'),
     };
@@ -181,7 +183,9 @@ export class BulletinsService {
     return detail;
   }
 
-  // 주보 수정 — 날짜는 그대로 두고 주보·나눔지 이미지를 통째로 바꾼다 (등록자는 수정한 사람으로).
+  // 주보 수정 — 주보·나눔지 이미지를 통째로 바꾼다 (등록자는 수정한 사람으로).
+  // 날짜를 바꾸면(SCRUM-325) 이미지를 그 날짜의 예배 회차로 옮긴다. 주보의 id는 회차 id라
+  // 응답의 id가 달라지고, 예전 id로는 더 이상 조회되지 않는다 (예전 주보 알림의 링크 포함).
   async updateBulletin(
     id: string,
     editorId: string,
@@ -193,27 +197,53 @@ export class BulletinsService {
     });
     if (!service) throw new NotFoundException('주보를 찾을 수 없습니다.');
 
-    const toImages = (urls: string[], kind: 'BULLETIN' | 'HANDOUT') =>
-      urls.map((url, index) => ({
-        url,
-        kind,
-        serviceId: service.id,
-        uploadedById: editorId,
-        takenOn: service.date,
-        sortOrder: index,
-      }));
-    await this.prisma.$transaction([
-      this.prisma.image.deleteMany({
+    const date = dto.date ? new Date(dto.date) : service.date;
+    const moving = date.getTime() !== service.date.getTime();
+
+    const targetId = await this.prisma.$transaction(async (tx) => {
+      let targetServiceId = service.id;
+      if (moving) {
+        // 옮겨 갈 날짜의 회차가 없으면 만든다 (등록과 같은 임시 처리). 한 날짜에 한 건이라
+        // 그 날짜에 이미 주보가 있으면 거부한다 — 남의 주보를 덮어쓰지 않는다.
+        const target = await tx.worshipService.upsert({
+          where: { date },
+          update: {},
+          create: { date, name: '주일예배' },
+          select: { id: true },
+        });
+        const existing = await tx.image.count({
+          where: { serviceId: target.id, kind: 'BULLETIN' },
+        });
+        if (existing > 0) {
+          throw new BadRequestException(
+            '이 날짜에는 이미 주보가 등록돼 있어요.',
+          );
+        }
+        targetServiceId = target.id;
+      }
+
+      const toImages = (urls: string[], kind: 'BULLETIN' | 'HANDOUT') =>
+        urls.map((url, index) => ({
+          url,
+          kind,
+          serviceId: targetServiceId,
+          uploadedById: editorId,
+          takenOn: date,
+          sortOrder: index,
+        }));
+      // 원래 회차의 주보·나눔지를 지우고(회차·설교·출석 기록은 그대로) 대상 회차에 새로 넣는다.
+      await tx.image.deleteMany({
         where: { serviceId: id, kind: { in: ['BULLETIN', 'HANDOUT'] } },
-      }),
-      this.prisma.image.createMany({
+      });
+      await tx.image.createMany({
         data: [
           ...toImages(dto.bulletinImageUrls, 'BULLETIN'),
           ...toImages(dto.handoutImageUrls, 'HANDOUT'),
         ],
-      }),
-    ]);
-    return this.findBulletin(id);
+      });
+      return targetServiceId;
+    });
+    return this.findBulletin(targetId);
   }
 
   // 주보 삭제 — 그 회차의 주보·나눔지 이미지만 지운다 (회차·설교·출석 기록은 그대로).
