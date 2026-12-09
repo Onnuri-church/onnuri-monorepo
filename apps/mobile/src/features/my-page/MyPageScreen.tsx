@@ -282,6 +282,9 @@ export function MyPageScreen() {
           <ProfileInfoCard
             rows={[
               { label: t("이름"), value: name },
+              // 청년부 1부·2부 (SCRUM-292) — 서버가 생년월일로 계산한다. 해당이 없으면(20살 미만·
+              // 생년월일 미입력·게스트) 줄 자체를 그리지 않는다.
+              ...(me?.partLabel ? [{ label: t("소속 부"), value: me.partLabel }] : []),
               {
                 label: t("소속 셀"),
                 value: cell,
