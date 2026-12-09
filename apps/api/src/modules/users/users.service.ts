@@ -21,6 +21,10 @@ import { type Prisma, SocialProvider } from '../../../generated/prisma';
 import { type AppConfig } from '../../config/configuration';
 import { kstToday, toDateLabel, toKstDate } from '../../common/utils/date';
 import {
+  resolveYouthPart,
+  youthPartLabel,
+} from '../../common/utils/youth-part';
+import {
   INDEFINITE_SUSPENSION,
   isSuspended,
   suspensionLabel,
@@ -119,6 +123,16 @@ export class UsersService {
     const user = await this.findById(id);
     if (!user) return null;
 
+    // 1부·2부 계산용 — findById의 응답(User 계약)에는 없는 원본 값이라 따로 읽는다.
+    const partSource = await this.prisma.user.findUnique({
+      where: { id },
+      select: { birthDate: true, partOverride: true },
+    });
+    const part = resolveYouthPart(
+      partSource?.birthDate ?? null,
+      partSource?.partOverride ?? null,
+    );
+
     const [cellMembership, teamMemberships, grantedTeam, suspension] =
       await Promise.all([
         // 활동기간이 끝난 셀은 소속 종료 작업(CellExpiryService)이 돌기 전이라도 현재 소속으로
@@ -159,6 +173,8 @@ export class UsersService {
 
     return {
       ...user,
+      part,
+      partLabel: youthPartLabel(part),
       cell: cellMembership
         ? { ...cellMembership.cell, role: cellMembership.role }
         : null,
@@ -241,6 +257,7 @@ export class UsersService {
         name: true,
         avatarUrl: true,
         birthDate: true,
+        partOverride: true,
         gender: true,
         phone: true,
         isAdmin: true,
@@ -273,6 +290,8 @@ export class UsersService {
         ? 'CELL_LEADER'
         : 'GENERAL';
 
+    const part = resolveYouthPart(user.birthDate, user.partOverride);
+
     return {
       id: user.id,
       name: user.name,
@@ -286,6 +305,9 @@ export class UsersService {
           : '여성'
         : null,
       phone: user.phone,
+      part,
+      partLabel: youthPartLabel(part),
+      partOverride: user.partOverride,
       cell: cell ? { id: cell.cell.id, name: cell.cell.name } : null,
       team: teams[0] ? { id: teams[0].id, name: teams[0].name } : null,
       teams,
@@ -407,6 +429,10 @@ export class UsersService {
           }),
           ...(dto.gender !== undefined && { gender: dto.gender }),
           ...(dto.phone !== undefined && { phone: dto.phone }),
+          // null은 "자동 계산으로 되돌림"이라 undefined(유지)와 구분한다.
+          ...(dto.partOverride !== undefined && {
+            partOverride: dto.partOverride,
+          }),
         },
       });
 

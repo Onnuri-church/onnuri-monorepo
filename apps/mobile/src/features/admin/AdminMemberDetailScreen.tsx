@@ -48,6 +48,15 @@ export function AdminMemberDetailScreen() {
     { label: t("이름"), value: member.name },
     { label: t("생년월일"), value: member.birthDateLabel ?? t("미입력") },
     { label: t("성별"), value: member.genderLabel ?? t("미입력") },
+    // 청년부 1부·2부 (SCRUM-292) — 관리자가 직접 지정한 값이면 "(직접 지정)"을 붙여 자동 계산과 구분한다.
+    {
+      label: t("소속 부"),
+      value: member.partLabel
+        ? member.partOverride
+          ? t("{{part}} (직접 지정)", { part: member.partLabel })
+          : member.partLabel
+        : t("해당 없음"),
+    },
     { label: t("연락처"), value: member.phone ?? t("미입력") },
     { label: t("소속 셀"), value: member.cell?.name ?? t("무소속") },
     {

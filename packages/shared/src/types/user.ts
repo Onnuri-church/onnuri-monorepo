@@ -8,6 +8,9 @@ export type CellRole = "LEADER" | "SUB_LEADER" | "MEMBER";
 
 export type TeamRole = "LEADER" | "MEMBER";
 
+/** 청년부 부서 (SCRUM-292) — 연 나이 20~27은 1부, 28부터 2부. 서버가 계산해 내려준다 */
+export type YouthPart = "PART_1" | "PART_2";
+
 export interface User {
   id: string;
   name: string;
@@ -47,6 +50,10 @@ export interface UpdateConsentRequest {
  * 마이페이지가 이름·소속·등급(isAdmin+역할) 표시에 쓴다. soft delete된 셀/팀 소속은 null로 내려온다.
  */
 export interface MeResponse extends User {
+  /** 청년부 1부·2부 — 생년월일로 계산(관리자 지정값 우선). 20살 미만·생년월일 미입력이면 null */
+  part: YouthPart | null;
+  /** "1부"/"2부" */
+  partLabel: string | null;
   cell: { id: string; name: string; role: CellRole } | null;
   team: { id: string; name: string; role: TeamRole } | null;
   /** 진행 중인 팀 소속 전부 (여러 팀 소속 가능). `team`은 이 중 첫 번째다 */
@@ -110,6 +117,12 @@ export interface AdminMemberDetail {
   /** "남성"/"여성" */
   genderLabel: string | null;
   phone: string | null;
+  /** 청년부 1부·2부 — 생년월일로 계산(관리자 지정값 우선). 20살 미만·생년월일 미입력이면 null */
+  part: YouthPart | null;
+  /** "1부"/"2부" */
+  partLabel: string | null;
+  /** 관리자가 직접 지정한 값 — null이면 자동 계산 (편집 프리필용 원본) */
+  partOverride: YouthPart | null;
   cell: { id: string; name: string } | null;
   /** 첫 번째 소속 팀 — 여러 팀이면 `teams`를 쓴다 */
   team: { id: string; name: string } | null;
@@ -188,6 +201,8 @@ export interface UpdateAdminMemberRequest {
   /** role이 TEAM_LEADER이고 팀이 여러 개일 때 팀장을 맡을 팀 (생략 시 첫 번째) */
   leaderTeamId?: string;
   role?: AdminMemberRole;
+  /** 청년부 1부·2부 직접 지정 — 생략 = 유지, null = 자동 계산으로 되돌림 */
+  partOverride?: YouthPart | null;
 }
 
 /**

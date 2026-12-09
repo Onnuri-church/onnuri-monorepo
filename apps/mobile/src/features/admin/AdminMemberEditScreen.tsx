@@ -1,4 +1,4 @@
-import type { AdminMemberRole, Gender } from "@onnuri/shared";
+import type { AdminMemberRole, Gender, YouthPart } from "@onnuri/shared";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
@@ -44,6 +44,8 @@ export function AdminMemberEditScreen() {
   const [birthDate, setBirthDate] = useState<string | null>(member?.birthDate ?? null);
   const [gender, setGender] = useState<Gender | null>(member?.gender ?? null);
   const [phone, setPhone] = useState(member?.phone ?? "");
+  // 청년부 1부·2부 (SCRUM-292) — null이면 생년월일로 자동 계산한다. 특별한 경우에만 직접 고른다.
+  const [partOverride, setPartOverride] = useState<YouthPart | null>(member?.partOverride ?? null);
   const [cellName, setCellName] = useState<string | null>(member?.cell?.name ?? NO_MEMBERSHIP);
   // 여러 팀에 소속될 수 있다 — 고른 팀 이름 목록 (빈 배열 = 소속 없음).
   const [teamNames, setTeamNames] = useState<string[]>(
@@ -69,6 +71,7 @@ export function AdminMemberEditScreen() {
         ...(birthDate !== null && { birthDate }),
         ...(gender !== null && { gender }),
         ...(phone.trim() !== "" && { phone: phone.trim() }),
+        partOverride,
         cellId: (cells ?? []).find((cell) => cell.name === cellName)?.id ?? null,
         teamIds: teamNames
           .map((name) => (teams ?? []).find((team) => team.name === name)?.id)
@@ -161,6 +164,35 @@ export function AdminMemberEditScreen() {
                 </Pressable>
               ))}
             </View>
+          </View>
+
+          {/* 소속 부 — 자동(생년월일 기준) / 1부 / 2부. 성별 토글과 같은 모양이다. */}
+          <View className="py-4">
+            <Text className="text-body-main text-text-normal">{t("소속 부")}</Text>
+            <View className="mt-2 flex-row self-start overflow-hidden rounded-lg bg-background-muted">
+              {([null, "PART_1", "PART_2"] as const).map((value) => (
+                <Pressable
+                  key={value ?? "AUTO"}
+                  className={`h-8 w-14 items-center justify-center ${
+                    partOverride === value ? "rounded-lg bg-primary-normal" : ""
+                  }`}
+                  onPress={() => setPartOverride(value)}
+                >
+                  <Text
+                    className={
+                      partOverride === value
+                        ? "text-caption-main text-text-disable"
+                        : "text-caption-main text-text-alternative"
+                    }
+                  >
+                    {value === null ? t("자동") : value === "PART_1" ? t("1부") : t("2부")}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text className="mt-2 text-caption-main text-text-alternative">
+              {t("자동은 생년월일로 정해요 (20~27살 1부, 28살부터 2부).")}
+            </Text>
           </View>
 
           <TextField

@@ -74,5 +74,12 @@
   "나눔지(최대 {{count}}장)": "Sharing sheet (up to {{count}})",
   "등록하기": "Register",
   "나눔지를 불러오지 못했어요": "Couldn't load the sharing sheet",
-  "나눔지": "Sharing sheet"
+  "나눔지": "Sharing sheet",
+  "소속 부": "Division",
+  "{{part}} (직접 지정)": "{{part}} (set manually)",
+  "해당 없음": "N/A",
+  "자동": "Auto",
+  "1부": "Part 1",
+  "2부": "Part 2",
+  "자동은 생년월일로 정해요 (20~27살 1부, 28살부터 2부).": "Auto follows the birth year (ages 20–27: Part 1, 28+: Part 2)."
 }

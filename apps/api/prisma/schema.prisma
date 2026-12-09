@@ -119,6 +119,12 @@ enum NotificationType {
 // 회원 · 권한
 // ---------------------------------------------------------------------
 
+// 청년부 부서 — 나이로 나눈다 (SCRUM-292). 계산 규칙은 common/utils/youth-part.ts.
+enum YouthPart {
+  PART_1 // 1부: 연 나이 20~27
+  PART_2 // 2부: 연 나이 28 이상
+}
+
 model User {
   id    String @id @default(cuid())
   email String @unique
@@ -130,6 +136,9 @@ model User {
   avatarUrl String?
   intro     String? // 한 줄 소개
   isAdmin   Boolean   @default(false) // 관리자(임원) — 임원이 수동 지정
+  // 청년부 1부·2부를 관리자가 직접 지정한 값 (SCRUM-292). null이면 생년월일로 자동 계산한다
+  // (연 나이 20~27 → 1부, 28 이상 → 2부). 특별한 경우에만 채운다.
+  partOverride YouthPart?
   // 이용 정지 끝나는 시각 (SCRUM-204) — 지나면 자동으로 풀린다. "해제할 때까지"는 9999년으로 둔다
   suspendedUntil DateTime?
   // 스토어 심사용 계정 (SCRUM-197) — 숨은 심사용 로그인으로만 만들어진다. 실제 성도에게는 이 계정이
