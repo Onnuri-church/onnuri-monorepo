@@ -22,8 +22,17 @@ const SERMON_SELECT = {
   thumbnailUrl: true,
   isLive: true,
   viewCount: true,
+  startedAt: true,
+  serviceId: true,
+  serviceName: true,
   service: { select: { date: true, name: true, startsAt: true } },
 } as const;
+
+// 예배일 최신순, 같은 날 영상이 여럿이면(SCRUM-330) 나중에 시작한 것부터.
+const SERMON_ORDER = [
+  { service: { date: 'desc' as const } },
+  { startedAt: 'desc' as const },
+];
 
 type SermonRow = {
   id: string;
@@ -34,8 +43,27 @@ type SermonRow = {
   thumbnailUrl: string | null;
   isLive: boolean;
   viewCount: number;
+  startedAt: Date | null;
+  serviceId: string;
+  serviceName: string | null;
   service: { date: Date; name: string; startsAt: Date | null };
 };
+
+// 같은 날·같은 예배의 영상이 여럿이면(방송이 끊겨 다시 켠 날) 목록에는 가장 나중에 시작한
+// 영상만 보여 준다 (SCRUM-330) — 제목·썸네일이 같아 중복처럼 보이기 때문이다. 끊긴 앞부분도
+// DB에는 남아 있어 상세(GET /sermons/:id, 예전 알림 링크)로는 열린다. 같은 날이라도 예배명이
+// 다르면(주일 예배와 특별 집회) 각각 보인다. 입력은 SERMON_ORDER(나중에 시작한 것부터) 순이어야 한다.
+export function latestPerService<
+  T extends { serviceId: string; serviceName: string | null },
+>(rowsLatestFirst: T[]): T[] {
+  const seen = new Set<string>();
+  return rowsLatestFirst.filter((row) => {
+    const key = `${row.serviceId}|${row.serviceName ?? ''}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const VIEW_COUNT_FORMAT = new Intl.NumberFormat('en', {
@@ -57,6 +85,8 @@ export class SermonsService {
   constructor(private readonly prisma: PrismaService) {}
 
   private toVideo(row: SermonRow): SermonVideo {
+    // 영상마다 자기 시작 시각을 쓴다 — 회차의 시각은 같은 날 마지막 영상 기준이라 다를 수 있다.
+    const startedAt = row.startedAt ?? row.service.startsAt;
     return {
       id: row.id,
       // 인입이 항상 watch?v= 형태로 채운다.
@@ -66,9 +96,9 @@ export class SermonsService {
       title: row.passage ? `${row.passage}ㅣ${row.title}` : row.title,
       preacher: row.preacher ?? '',
       date: toDateLabel(row.service.date),
-      serviceName: row.service.name,
-      dateTimeLabel: row.service.startsAt
-        ? toDateTimeLabel(row.service.startsAt)
+      serviceName: row.serviceName ?? row.service.name,
+      dateTimeLabel: startedAt
+        ? toDateTimeLabel(startedAt)
         : toDateLabel(row.service.date),
       thumbnailUrl: row.thumbnailUrl,
       viewCount: row.isLive ? VIEW_COUNT_FORMAT.format(row.viewCount) : null,
@@ -95,13 +125,13 @@ export class SermonsService {
         },
       },
       select: SERMON_SELECT,
-      orderBy: { service: { date: 'desc' } },
+      orderBy: SERMON_ORDER,
     });
 
     return {
       months,
       selectedMonth: selected,
-      items: rows.map((row) => this.toVideo(row)),
+      items: latestPerService(rows).map((row) => this.toVideo(row)),
     };
   }
 
