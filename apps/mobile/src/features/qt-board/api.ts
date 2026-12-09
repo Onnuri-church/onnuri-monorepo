@@ -13,6 +13,8 @@ export interface QtShareQuery {
   month?: number;
   /** true면 내 글만 (로그인 필요) */
   mine?: boolean;
+  /** true면 오늘의 묵상만 — 비로그인 방문자도 볼 수 있다 (SCRUM-336) */
+  official?: boolean;
 }
 
 // 큐티나눔 목록 (GET /posts/qt-shares). 연·월을 생략하면 서버가 글이 있는 가장 최근 달을 골라 준다.

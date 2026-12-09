@@ -822,6 +822,8 @@ model QtShare {
   passage String? // 말씀 구절 (룻기 2:16-23). 나눔 날짜 = Post.eventDate
   // 일반 유저에겐 "익명", 관리자·작성자 본인에겐 "익명(실명)" — 기도제목과 같은 규칙.
   isAnonymous Boolean @default(false)
+  // 오늘의 묵상 (SCRUM-336) — 관리자가 공식 묵상으로 올린 글. 홈 카드에 뜨고 비로그인 방문자도 읽는다.
+  isOfficial  Boolean @default(false)
 }
 
 model PrayerRequest {
