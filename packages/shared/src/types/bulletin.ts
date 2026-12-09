@@ -38,6 +38,8 @@ export interface BulletinImage {
 /** GET /bulletins/:id — 주보 상세와 나눔지 화면이 같이 쓴다 */
 export interface BulletinDetail {
   id: string;
+  /** "2026-06-01" — 수정 화면이 날짜 칸을 채울 때 쓴다 (SCRUM-325) */
+  date: string;
   dateLabel: string;
   title: string | null;
   /** 주보 앞·뒤 2장 (순서대로) */
@@ -56,8 +58,13 @@ export interface CreateBulletinRequest {
   handoutImageUrls: string[];
 }
 
-/** PATCH /bulletins/:id 요청 본문 — 날짜는 못 바꾸고 이미지만 통째로 교체한다 (응답은 BulletinDetail) */
+/**
+ * PATCH /bulletins/:id 요청 본문 — 이미지를 통째로 교체한다 (응답은 BulletinDetail).
+ * date를 주면 주보를 그 날짜로 옮긴다 (SCRUM-325) — 주보의 id는 예배 회차 id라 응답의 id가 달라진다.
+ */
 export interface UpdateBulletinRequest {
+  /** "2026-06-01" — 생략하면 날짜는 그대로 */
+  date?: string;
   /** 정확히 2장 */
   bulletinImageUrls: string[];
   /** 0~5장 (빈 배열이면 나눔지를 모두 지운다) */

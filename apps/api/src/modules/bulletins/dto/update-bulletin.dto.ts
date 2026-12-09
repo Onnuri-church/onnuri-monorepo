@@ -3,13 +3,23 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsDateString,
   IsNotEmpty,
+  IsOptional,
   IsString,
 } from 'class-validator';
+import { IsYmdDate } from '../../../common/validators/is-ymd-date';
 
-// PATCH /bulletins/:id 요청 본문 — 날짜는 바꾸지 않고 이미지만 통째로 교체한다.
+// PATCH /bulletins/:id 요청 본문 — 이미지를 통째로 교체하고, date를 주면 날짜도 옮긴다 (SCRUM-325).
 // 계약은 @onnuri/shared의 UpdateBulletinRequest.
 export class UpdateBulletinDto {
+  // 생략하면 날짜는 그대로 — 날짜 칸이 없던 이전 앱 버전의 요청도 그대로 받는다.
+  // 검증은 등록(CreateBulletinDto)과 같다: 형식 + 실제로 있는 날짜인지.
+  @IsOptional()
+  @IsYmdDate({ message: 'date는 YYYY-MM-DD 형식이어야 합니다.' })
+  @IsDateString({ strict: true }, { message: '없는 날짜예요.' })
+  date?: string;
+
   @IsArray()
   @ArrayMinSize(2, { message: '주보는 2장을 올려주세요.' })
   @ArrayMaxSize(2, { message: '주보는 2장을 올려주세요.' })

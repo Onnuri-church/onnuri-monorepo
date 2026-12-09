@@ -3,7 +3,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, ScrollView, Text, View } from "react-native";
+import { Alert, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { uploadImage } from "../../shared/api/upload";
@@ -23,7 +23,7 @@ const MAX_SHARING_SHEET_PHOTOS = 5;
 
 // 주보/나눔지 업로드 (시안: 날짜 → 주보 → 나눔지 → 등록하기).
 // 사진 섹션 둘은 같은 컴포넌트지만 올리는 대상이 달라 상태를 따로 갖는다.
-// params.id가 있으면 수정 모드 — 날짜는 못 바꾸고 이미지만 교체한다.
+// params.id가 있으면 수정 모드 — 이미지와 날짜를 바꿀 수 있다 (날짜 변경은 SCRUM-325).
 export function BulletinWriteScreen() {
   const { t } = useTranslation();
   const { params } = useRoute<RouteProp<RootStackParamList, "BulletinWrite">>();
@@ -48,6 +48,8 @@ export function BulletinWriteScreen() {
   const [prefilled, setPrefilled] = useState(false);
   useEffect(() => {
     if (!existing || prefilled) return;
+    // 서버가 date를 주기 전(배포 순서가 엇갈린 잠깐)에는 라벨 "2026.06.01 (일)"의 앞 10자로 대신한다.
+    setSelectDate(existing.date ?? existing.dateLabel.slice(0, 10).replace(/\./g, "-"));
     setBulletinUris(existing.bulletinImages.map((image) => image.url));
     setSharingSheetUris(existing.handoutImages.map((image) => image.url));
     setPrefilled(true);
@@ -74,7 +76,11 @@ export function BulletinWriteScreen() {
         Promise.all(sharingSheetUris.map(uploadImage)),
       ]);
       if (editingId) {
-        return updateBulletin(editingId, { bulletinImageUrls, handoutImageUrls });
+        return updateBulletin(editingId, {
+          date: selectDate,
+          bulletinImageUrls,
+          handoutImageUrls,
+        });
       }
       return createBulletin({ date: selectDate, bulletinImageUrls, handoutImageUrls });
     },
@@ -84,6 +90,10 @@ export function BulletinWriteScreen() {
       // 상세는 방금 받은 응답이 곧 최신이라 요청 없이 캐시에 바로 넣는다.
       void queryClient.invalidateQueries({ queryKey: ["bulletins"] });
       queryClient.setQueryData(["bulletin", bulletin.id], bulletin);
+      // 날짜를 바꾸면 주보 id(예배 회차 id)가 달라진다 — 예전 id의 캐시는 더 이상 맞지 않는다.
+      if (editingId && editingId !== bulletin.id) {
+        queryClient.removeQueries({ queryKey: ["bulletin", editingId] });
+      }
       if (editingId) markEditSaved("bulletin");
       navigation.goBack();
     },
@@ -117,19 +127,13 @@ export function BulletinWriteScreen() {
         // 바닥 여백에 안전영역을 더한다 — 안드로이드 내비 바에 등록 버튼이 가리지 않게.
         contentContainerStyle={{ paddingBottom: 80 + insets.bottom }}
       >
-        {editingId ? (
-          // 날짜는 바꿀 수 없다 — 날짜를 바꾸려면 삭제 후 다시 올린다.
-          <Field label={t("날짜")}>
-            <Text className="text-body-main text-text-alternative">{existing?.dateLabel ?? ""}</Text>
-          </Field>
-        ) : (
-          <DateField
-            label={t("날짜")}
-            placeholder={t("날짜를 선택하세요.")}
-            value={selectDate}
-            onChange={setSelectDate}
-          />
-        )}
+        {/* 수정 모드에서도 날짜를 바꿀 수 있다 (SCRUM-325) — 기존 날짜는 프리필이 채운다. */}
+        <DateField
+          label={t("날짜")}
+          placeholder={t("날짜를 선택하세요.")}
+          value={selectDate}
+          onChange={setSelectDate}
+        />
 
         <Field label={t("주보")}>
           <ImageUploadBoxMultiple
