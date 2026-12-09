@@ -22,8 +22,15 @@ const SERMON_SELECT = {
   thumbnailUrl: true,
   isLive: true,
   viewCount: true,
+  startedAt: true,
   service: { select: { date: true, name: true, startsAt: true } },
 } as const;
+
+// 예배일 최신순, 같은 날 영상이 여럿이면(SCRUM-330) 나중에 시작한 것부터.
+const SERMON_ORDER = [
+  { service: { date: 'desc' as const } },
+  { startedAt: 'desc' as const },
+];
 
 type SermonRow = {
   id: string;
@@ -34,6 +41,7 @@ type SermonRow = {
   thumbnailUrl: string | null;
   isLive: boolean;
   viewCount: number;
+  startedAt: Date | null;
   service: { date: Date; name: string; startsAt: Date | null };
 };
 
@@ -57,6 +65,8 @@ export class SermonsService {
   constructor(private readonly prisma: PrismaService) {}
 
   private toVideo(row: SermonRow): SermonVideo {
+    // 영상마다 자기 시작 시각을 쓴다 — 회차의 시각은 같은 날 마지막 영상 기준이라 다를 수 있다.
+    const startedAt = row.startedAt ?? row.service.startsAt;
     return {
       id: row.id,
       // 인입이 항상 watch?v= 형태로 채운다.
@@ -67,8 +77,8 @@ export class SermonsService {
       preacher: row.preacher ?? '',
       date: toDateLabel(row.service.date),
       serviceName: row.service.name,
-      dateTimeLabel: row.service.startsAt
-        ? toDateTimeLabel(row.service.startsAt)
+      dateTimeLabel: startedAt
+        ? toDateTimeLabel(startedAt)
         : toDateLabel(row.service.date),
       thumbnailUrl: row.thumbnailUrl,
       viewCount: row.isLive ? VIEW_COUNT_FORMAT.format(row.viewCount) : null,
@@ -95,7 +105,7 @@ export class SermonsService {
         },
       },
       select: SERMON_SELECT,
-      orderBy: { service: { date: 'desc' } },
+      orderBy: SERMON_ORDER,
     });
 
     return {

@@ -30,20 +30,61 @@ function correctServiceDate(titleDate: Date, startsAt: Date): Date {
   return diff > 7 * DAY_MS ? broadcastDate : titleDate;
 }
 
-// 예배 하루에 설교 1건(Sermon.serviceId unique)이라 같은 날짜 영상이 둘이면 하나만 남긴다 —
-// 방송 중인 영상이 먼저고, 없으면 나중에 시작한 영상(방송이 끊겨 다시 켠 날은 나중 방송).
-// 둘 다 저장하면 서로 덮어써서 주기마다 라이브 상태가 뒤집히고 알림이 반복됐다 (SCRUM-329).
-export function pickOnePerDate<T extends { date: Date; isLive: boolean }>(
-  sortedByStart: T[],
-): T[] {
-  const byDate = new Map<number, T>();
-  for (const sermon of sortedByStart) {
-    const key = sermon.date.getTime();
-    const kept = byDate.get(key);
-    if (kept?.isLive && !sermon.isLive) continue;
-    byDate.set(key, sermon);
+// 방송이 끊긴 것과 예배가 끝난 것을 구분하려고, 라이브가 끝난 뒤 이만큼 기다렸다가 말씀영상
+// 알림을 보낸다 — 그 사이에 방송이 다시 켜지면 보내지 않고 기다린다 (SCRUM-330).
+export const UPLOAD_NOTICE_DELAY_MS = 10 * 60 * 1000;
+
+export interface SermonState {
+  id: string;
+  title: string;
+  isLive: boolean;
+  startedAt: Date | null;
+  liveEndedAt: Date | null;
+  deletedAt: Date | null;
+}
+
+export interface SermonNotice {
+  type: 'LIVE_START' | 'SERMON_UPLOAD';
+  sermonId: string;
+  title: string;
+}
+
+// 한 예배(회차)에 지금 보낼 설교 알림을 정한다. 알림은 예배 1건에 종류별로 한 번이다 —
+// 같은 날 영상이 몇 개든(방송이 여러 번 끊겨 다시 켠 날) 실시간 예배 1번, 말씀영상 1번.
+//  - 실시간 예배: 방송 중인 영상이 있고 아직 안 보냈을 때
+//  - 말씀영상: 방송 중인 영상이 없고, 마지막 라이브가 끝난 지 UPLOAD_NOTICE_DELAY_MS가 지났을 때
+//    (라이브 없이 올라온 영상은 바로)
+// DB를 보지 않는 순수 함수라 주기가 몇 번 돌든 같은 입력이면 같은 답이다.
+export function decideSermonNotice(
+  sermons: SermonState[],
+  sent: { liveStart: boolean; upload: boolean },
+  now: Date,
+): SermonNotice | null {
+  // 관리자가 지운 영상은 없는 것으로 본다.
+  const visible = sermons
+    .filter((sermon) => !sermon.deletedAt)
+    .sort(
+      (a, b) => (a.startedAt?.getTime() ?? 0) - (b.startedAt?.getTime() ?? 0),
+    );
+  const latest = visible.at(-1);
+  if (!latest) return null;
+
+  // 첫 가동·빈 DB에 과거분이 쏟아질 때의 알림 폭탄을 막는다 — 3일 지난 영상은 새 소식이 아니다.
+  const latestStart = latest.startedAt?.getTime() ?? 0;
+  if (now.getTime() - latestStart > 3 * DAY_MS) return null;
+
+  const live = visible.filter((sermon) => sermon.isLive).at(-1);
+  if (live) {
+    if (sent.liveStart) return null;
+    return { type: 'LIVE_START', sermonId: live.id, title: live.title };
   }
-  return [...byDate.values()];
+
+  if (sent.upload) return null;
+  const lastEnded = Math.max(
+    ...visible.map((sermon) => sermon.liveEndedAt?.getTime() ?? 0),
+  );
+  if (now.getTime() - lastEnded < UPLOAD_NOTICE_DELAY_MS) return null;
+  return { type: 'SERMON_UPLOAD', sermonId: latest.id, title: latest.title };
 }
 
 interface PlaylistItemsResponse {
@@ -68,6 +109,7 @@ interface VideosResponse {
 }
 
 // 말씀 게시판 영상 인입 — 교회 유튜브 채널을 주기적으로 읽어 Sermon/WorshipService에 반영한다.
+// 영상 하나가 Sermon 한 행이고 유튜브 영상 ID가 키다 (SCRUM-330).
 // 앱에서 영상을 등록하는 기능은 없다. 라이브 여부·조회수도 매번 유튜브 값으로 덮어쓴다.
 @Injectable()
 export class SermonSyncService {
@@ -146,9 +188,14 @@ export class SermonSyncService {
       })
       .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
 
-    for (const sermon of pickOnePerDate(sermons)) {
+    const now = new Date();
+    // 이번 주기에 본 회차들 — 끝에서 알림을 판단한다 (3일 지난 영상의 회차는 볼 필요가 없다).
+    const recentServiceIds = new Set<string>();
+
+    for (const sermon of sermons) {
       // 회차 관리 기능 전이라 출석 쪽이 '주일예배'라는 임시 이름으로 만들어 둔 회차가 있다 —
-      // 영상 제목의 예배명과 실제 방송 시작 시각으로 채운다.
+      // 영상 제목의 예배명과 실제 방송 시작 시각으로 채운다. 같은 날 영상이 여럿이면 시작 순으로
+      // 돌기 때문에 마지막(가장 나중) 영상의 값이 남는다.
       const service = await this.prisma.worshipService.upsert({
         where: { date: sermon.date },
         update: { name: sermon.serviceName, startsAt: sermon.startsAt },
@@ -158,14 +205,20 @@ export class SermonSyncService {
           startsAt: sermon.startsAt,
         },
       });
-      // 알림 전환 판단용 — upsert 전의 라이브 상태를 기억해 둔다.
+      if (now.getTime() - sermon.startsAt.getTime() <= 3 * DAY_MS) {
+        recentServiceIds.add(service.id);
+      }
+
+      // 영상 ID가 기준 키다 (SCRUM-330) — 같은 날짜 영상이 여럿이어도 서로 덮어쓰지 않는다.
       const existing = await this.prisma.sermon.findUnique({
-        where: { serviceId: service.id },
-        select: { isLive: true, deletedAt: true },
+        where: { youtubeVideoId: sermon.videoId },
+        select: { isLive: true },
       });
 
       // deletedAt은 건드리지 않는다 — 관리자가 지운 영상이 다음 주기에 되살아나면 안 된다.
+      // serviceId도 매번 쓴다 — 제목의 날짜를 고치면 영상이 맞는 회차로 옮겨 간다.
       const data = {
+        serviceId: service.id,
         title: sermon.title,
         passage: sermon.passage,
         preacher: sermon.preacher,
@@ -173,45 +226,73 @@ export class SermonSyncService {
         thumbnailUrl: sermon.thumbnailUrl,
         isLive: sermon.isLive,
         viewCount: sermon.viewCount,
+        startedAt: sermon.startsAt,
+        // 라이브가 끝난 것을 처음 본 순간만 기록한다 (말씀영상 알림 지연의 기준).
+        ...(existing?.isLive && !sermon.isLive ? { liveEndedAt: now } : {}),
       };
-      const saved = await this.prisma.sermon.upsert({
-        where: { serviceId: service.id },
+      await this.prisma.sermon.upsert({
+        where: { youtubeVideoId: sermon.videoId },
         update: data,
-        create: { serviceId: service.id, ...data },
-        select: { id: true },
+        create: { youtubeVideoId: sermon.videoId, ...data },
       });
+    }
 
-      await this.notifyIfNeeded(sermon, existing, saved.id);
+    // 유튜브에서 사라진(삭제·비공개) 라이브 정리 — 목록에 없으면 위에서 갱신되지 않아
+    // 앱에 LIVE 표시가 계속 남는다. 지금 방송 중이라고 확인된 영상만 남기고 끈다.
+    const liveVideoIds = sermons
+      .filter((sermon) => sermon.isLive)
+      .map((sermon) => sermon.videoId);
+    await this.prisma.sermon.updateMany({
+      where: {
+        isLive: true,
+        OR: [
+          { youtubeVideoId: null },
+          { youtubeVideoId: { notIn: liveVideoIds } },
+        ],
+      },
+      data: { isLive: false, liveEndedAt: now },
+    });
+
+    for (const serviceId of recentServiceIds) {
+      await this.notifyIfNeeded(serviceId, now);
     }
   }
 
-  // 설교 알림 — 설정 토글(실시간 예배 시작 / 말씀영상 업로드)과 1:1. 상태 전환에서만 보내서
-  // 주기가 반복돼도 같은 영상에 같은 종류는 한 번만 나간다.
-  //  - 라이브 시작: 설교가 live로 처음 등장하거나 live로 바뀜
-  //  - 영상 업로드: VOD로 처음 등장하거나, 라이브가 끝나 VOD가 됨(놓친 사람용 다시보기)
-  private async notifyIfNeeded(
-    sermon: { title: string; startsAt: Date; isLive: boolean },
-    existing: { isLive: boolean; deletedAt: Date | null } | null,
-    sermonId: string,
-  ): Promise<void> {
-    // 관리자가 지운 영상은 조용히 둔다. 첫 가동·빈 DB에 과거분이 쏟아질 때의
-    // 알림 폭탄도 막는다 — 방송 시작 3일이 지난 영상은 새 소식이 아니다.
-    if (existing?.deletedAt) return;
-    if (Date.now() - sermon.startsAt.getTime() > 3 * DAY_MS) return;
-
-    const liveStarted = sermon.isLive && (!existing || !existing.isLive);
-    const uploaded = !sermon.isLive && (!existing || existing.isLive);
-    if (!liveStarted && !uploaded) return;
-
-    // 예배 1건에 종류별로 한 번만 — 상태가 다시 뒤집혀도(방송 재시작, 같은 날짜 영상 추가)
-    // 이미 보낸 알림은 또 보내지 않는다 (SCRUM-329).
-    const type = liveStarted ? 'LIVE_START' : 'SERMON_UPLOAD';
-    const linkUrl = `sermon/${sermonId}`;
-    const alreadySent = await this.prisma.notification.findFirst({
-      where: { type, linkUrl },
-      select: { id: true },
+  // 설교 알림 — 설정 토글(실시간 예배 시작 / 말씀영상 업로드)과 1:1. 무엇을 보낼지는
+  // decideSermonNotice가 정하고, 여기서는 회차의 영상들과 "이미 보냈는지"를 읽어 넘긴다.
+  // 보낸 기록(Notification 행)이 곧 중복 방지 장치라, 주기가 반복돼도 한 번만 나간다.
+  private async notifyIfNeeded(serviceId: string, now: Date): Promise<void> {
+    const sermons = await this.prisma.sermon.findMany({
+      where: { serviceId },
+      select: {
+        id: true,
+        title: true,
+        isLive: true,
+        startedAt: true,
+        liveEndedAt: true,
+        deletedAt: true,
+      },
     });
-    if (alreadySent) return;
+    if (sermons.length === 0) return;
+
+    // 이 회차의 어느 영상으로든 이미 나간 알림 종류. 영상이 바뀌어도(재시작) 다시 보내지 않는다.
+    const sentRows = await this.prisma.notification.findMany({
+      where: {
+        type: { in: ['LIVE_START', 'SERMON_UPLOAD'] },
+        linkUrl: { in: sermons.map((sermon) => `sermon/${sermon.id}`) },
+      },
+      select: { type: true },
+      distinct: ['type'],
+    });
+    const notice = decideSermonNotice(
+      sermons,
+      {
+        liveStart: sentRows.some((row) => row.type === 'LIVE_START'),
+        upload: sentRows.some((row) => row.type === 'SERMON_UPLOAD'),
+      },
+      now,
+    );
+    if (!notice) return;
 
     // 전 회원 대상 — 탈퇴자 제외 (공지와 같은 규칙). 토글을 끈 사람은
     // notifications.service가 푸시만 건너뛰고 알림센터에는 남긴다.
@@ -221,18 +302,18 @@ export class SermonSyncService {
     });
     await this.notifications.notify(
       users.map((user) => user.id),
-      liveStarted
+      notice.type === 'LIVE_START'
         ? {
-            type,
+            type: 'LIVE_START',
             title: '실시간 예배',
-            body: `실시간 예배가 시작됐어요: ${sermon.title}`,
-            linkUrl,
+            body: `실시간 예배가 시작됐어요: ${notice.title}`,
+            linkUrl: `sermon/${notice.sermonId}`,
           }
         : {
-            type,
+            type: 'SERMON_UPLOAD',
             title: '말씀영상',
-            body: `새 말씀영상이 올라왔어요: ${sermon.title}`,
-            linkUrl,
+            body: `새 말씀영상이 올라왔어요: ${notice.title}`,
+            linkUrl: `sermon/${notice.sermonId}`,
           },
     );
   }

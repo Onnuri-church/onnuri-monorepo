@@ -595,7 +595,7 @@ model WorshipService {
 
   attendances  WorshipAttendance[]
   cellMeetings CellMeeting[]
-  sermon       Sermon?
+  sermons      Sermon[] // 하루에 영상이 여럿일 수 있다 (방송 재시작·특별 집회) — SCRUM-330
   images       Image[]
 }
 
@@ -956,13 +956,18 @@ model SermonSeries {
 model Sermon {
   id           String         @id @default(cuid())
   service      WorshipService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-  serviceId    String         @unique // 예배 회차와 1:1
+  serviceId    String // 예배 회차 — 한 회차에 영상이 여럿일 수 있다 (SCRUM-330, 전에는 1:1)
   series       SermonSeries?  @relation(fields: [seriesId], references: [id])
   seriesId     String?
   title        String
   passage      String? // 본문 (룻 1:19-22)
   preacher     String?
   videoUrl     String? // 유튜브 API 자동 인입
+  // 유튜브 영상 ID — 인입의 기준 키 (SCRUM-330). 전에는 예배 날짜(serviceId)가 키라서
+  // 같은 날짜 영상이 서로 덮어썼다. 수동으로 넣은 행은 null일 수 있다.
+  youtubeVideoId String?   @unique
+  startedAt      DateTime? // 이 영상의 방송 시작(또는 업로드) 시각 — 같은 날 영상들의 순서와 표시용
+  liveEndedAt    DateTime? // 라이브가 끝난 것을 처음 본 시각 — 말씀영상 알림을 조금 늦춰 보내는 기준
   thumbnailUrl String?
   isLive       Boolean        @default(false) // 실시간 예배 진행 중 (LIVE 배지)
   viewCount    Int            @default(0)
@@ -971,6 +976,7 @@ model Sermon {
   updatedAt    DateTime       @updatedAt
 
   @@index([seriesId])
+  @@index([serviceId])
 }
 
 // ---------------------------------------------------------------------
