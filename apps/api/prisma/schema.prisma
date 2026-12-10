@@ -824,6 +824,10 @@ model QtShare {
   isAnonymous Boolean @default(false)
   // 오늘의 묵상 (SCRUM-336) — 관리자가 공식 묵상으로 올린 글. 홈 카드에 뜨고 비로그인 방문자도 읽는다.
   isOfficial  Boolean @default(false)
+  // 업로드 예약 (SCRUM-341) — 이 시각 전에는 작성자·관리자에게만 보인다. null이면 바로 공개된 글.
+  publishAt         DateTime?
+  // 예약 공개 알림을 보낸 시각 — 1분마다 도는 작업이 같은 글에 알림을 두 번 보내지 않게 먼저 찍는다.
+  publishNotifiedAt DateTime?
 }
 
 model PrayerRequest {

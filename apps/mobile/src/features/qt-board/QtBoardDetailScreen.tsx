@@ -178,6 +178,10 @@ export function QtBoardDetailScreen() {
                 </View>
                 <View className="py-10 px-5">
                     <View className="flex items-center justify-center">
+                        {/* 예약 공개 전인 글 — 작성자·관리자에게만 보인다 (SCRUM-341) */}
+                        {data.scheduledLabel ? (
+                            <Text className="mb-2 text-body-small text-primary-normal text-center">{data.scheduledLabel}</Text>
+                        ) : null}
                         <Text className="text-heading-small text-text-normal text-center">{data.title}</Text>
                         {/* 말씀 구절은 비워둘 수 있다(QtShare.passage가 nullable) —
                             없을 때 아이콘만 덩그러니 남지 않게 줄째로 뺀다. */}

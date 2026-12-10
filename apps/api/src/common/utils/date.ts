@@ -26,6 +26,14 @@ export function toDayLabel(date: Date): string {
   return `${pad(date.getUTCMonth() + 1)}월 ${pad(date.getUTCDate())}일`;
 }
 
+/** "12월 11일 오전 6:00" — 예약 공개 시각 (SCRUM-341). 시각이 있는 값이라 한국 시간으로 바꿔 읽는다. */
+export function toKstDateTimeLabel(date: Date): string {
+  const kst = toKstDate(date);
+  const hour = kst.getUTCHours();
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${kst.getUTCMonth() + 1}월 ${kst.getUTCDate()}일 ${hour < 12 ? '오전' : '오후'} ${hour12}:${pad(kst.getUTCMinutes())}`;
+}
+
 /** "2026.05" — 월 필터 값 (큐티나눔·말씀 게시판) */
 export function toMonthValue(date: Date): string {
   return `${date.getUTCFullYear()}.${pad(date.getUTCMonth() + 1)}`;
