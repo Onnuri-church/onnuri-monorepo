@@ -215,6 +215,7 @@ export function QtBoardScreen() {
               description: item.description,
               favorite: item.likeCount,
               favorited: item.likedByMe,
+              scheduledLabel: item.scheduledLabel,
             }}
             onPress={() => handleCardPress(item.id)}
             onFavoritePress={() => handleFavoritePress(item.id, item.likedByMe)}

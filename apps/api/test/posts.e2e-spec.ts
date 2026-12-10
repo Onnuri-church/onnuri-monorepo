@@ -11,6 +11,7 @@ import { App } from 'supertest/types';
 
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/modules/prisma/prisma.service';
+import { PostsService } from '../src/modules/posts/posts.service';
 import { DEV_LOGIN_HEADER } from './dev-login';
 import { img } from './storage-url';
 
@@ -1224,5 +1225,113 @@ describe('Posts (e2e)', () => {
       request(app.getHttpServer())
         .get('/posts/qt-shares?year=2025&month=3')
         .expect(401));
+  });
+
+  // 오늘의 묵상 업로드 예약 (SCRUM-341) — 공개 시각 전에는 작성자·관리자에게만 보이고,
+  // 공개 알림은 한 번만 간다.
+  describe('오늘의 묵상 업로드 예약 (publishAt)', () => {
+    const inMinutes = (minutes: number) =>
+      new Date(Date.now() + minutes * 60 * 1000).toISOString();
+    const body = (publishAt: string | null) => ({
+      eventDate: '2099-02-01',
+      title: `${FIXTURE_PREFIX}예약묵상`,
+      content: '예약한 묵상',
+      passage: '시편 1:1-6',
+      coverImageUrl: null,
+      imageUrls: [],
+      isOfficial: true,
+      publishAt,
+    });
+    const create = (data: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post('/posts/qt-shares')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send(data);
+    const setAdmin = (isAdmin: boolean) =>
+      prisma.user.update({ where: { id: userId }, data: { isAdmin } });
+    const noticeCount = (postId: string) =>
+      prisma.notification.count({
+        where: { type: 'QT_NEW', linkUrl: `qt/${postId}` },
+      });
+
+    beforeAll(() => setAdmin(true));
+    afterAll(() => setAdmin(false));
+
+    it('오늘의 묵상이 아니면 예약할 수 없다 (400)', () =>
+      create({ ...body(inMinutes(60)), isOfficial: false }).expect(400));
+
+    it('지난 시각으로는 예약할 수 없다 (400)', () =>
+      create(body(inMinutes(-5))).expect(400));
+
+    it('예약한 글은 공개 전까지 숨고, 알림은 공개 때 한 번만 간다', async () => {
+      const created = await create(body(inMinutes(60))).expect(201);
+      const detail = created.body as QtShareDetail;
+      expect(detail.publishAt).not.toBeNull();
+      expect(detail.scheduledLabel).toMatch(/공개 예정$/);
+      // 등록할 때는 알림이 가지 않는다
+      expect(await noticeCount(detail.id)).toBe(0);
+
+      // 비로그인 방문자에게는 없는 글이다 — 상세 404, 목록·홈에도 없다
+      await request(app.getHttpServer())
+        .get(`/posts/qt-shares/${detail.id}`)
+        .expect(404);
+      const guestList = await request(app.getHttpServer())
+        .get('/posts/qt-shares?official=true&year=2099&month=2')
+        .expect(200);
+      expect(
+        (guestList.body as QtShareListResponse).items.map((item) => item.id),
+      ).not.toContain(detail.id);
+      const home = await request(app.getHttpServer())
+        .get('/posts/home')
+        .expect(200);
+      expect(
+        (home.body as { devotion: { id: string } | null }).devotion?.id,
+      ).not.toBe(detail.id);
+
+      // 관리자(작성자)에게는 "공개 예정"으로 보인다
+      const adminList = await request(app.getHttpServer())
+        .get('/posts/qt-shares?official=true&year=2099&month=2')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(200);
+      const mine = (adminList.body as QtShareListResponse).items.find(
+        (item) => item.id === detail.id,
+      );
+      expect(mine?.scheduledLabel).toMatch(/공개 예정$/);
+
+      // 공개 시각이 지난 것으로 보고 작업을 두 번 돌린다 — 알림은 한 번만 간다.
+      // (글의 실제 공개 시각은 미래로 둔다 — 같은 DB를 보는 개발 서버의 작업이 끼어들지 않게.)
+      const posts = app.get(PostsService);
+      const later = new Date(Date.now() + 61 * 60 * 1000);
+      await posts.publishScheduledQtShares(later);
+      const afterFirst = await noticeCount(detail.id);
+      expect(afterFirst).toBeGreaterThan(0);
+      await posts.publishScheduledQtShares(later);
+      expect(await noticeCount(detail.id)).toBe(afterFirst);
+    });
+
+    it('예약을 풀면 바로 공개되고 알림이 한 번 간다', async () => {
+      const created = await create(body(inMinutes(60))).expect(201);
+      const id = (created.body as QtShareDetail).id;
+      const patched = await request(app.getHttpServer())
+        .patch(`/posts/qt-shares/${id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ publishAt: null })
+        .expect(200);
+      expect((patched.body as QtShareDetail).scheduledLabel).toBeNull();
+      await request(app.getHttpServer())
+        .get(`/posts/qt-shares/${id}`)
+        .expect(200);
+      const count = await noticeCount(id);
+      expect(count).toBeGreaterThan(0);
+      // 1분 주기 작업이 다시 돌아도 또 보내지 않는다
+      await app.get(PostsService).publishScheduledQtShares(new Date());
+      expect(await noticeCount(id)).toBe(count);
+      // 이미 공개된 글은 다시 예약할 수 없다
+      await request(app.getHttpServer())
+        .patch(`/posts/qt-shares/${id}`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ publishAt: inMinutes(30) })
+        .expect(400);
+    });
   });
 });

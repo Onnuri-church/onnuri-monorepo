@@ -42,6 +42,8 @@ export interface QtShareListItem {
   likedByMe: boolean;
   /** 오늘의 묵상(공식 묵상)인지 — 이전 서버 응답에는 없을 수 있다 (SCRUM-336) */
   isOfficial?: boolean;
+  /** 예약 공개 전이면 "12월 11일 오전 6:00 공개 예정", 아니면 null. 작성자·관리자에게만 이런 글이 내려간다 (SCRUM-341) */
+  scheduledLabel?: string | null;
 }
 
 /**
@@ -92,6 +94,10 @@ export interface QtShareDetail {
   isAnonymous: boolean;
   /** 오늘의 묵상(공식 묵상)인지 — 이전 서버 응답에는 없을 수 있다 (SCRUM-336) */
   isOfficial?: boolean;
+  /** 예약 공개 시각(ISO) — 아직 공개 전일 때만 값이 있다. 수정 화면이 예약 칸을 다시 채울 때 쓴다 (SCRUM-341) */
+  publishAt?: string | null;
+  /** 예약 공개 전이면 "12월 11일 오전 6:00 공개 예정", 아니면 null (SCRUM-341) */
+  scheduledLabel?: string | null;
 }
 
 /** 셀 소식 목록 항목 (GET /posts/cell-news?cellId=). */
@@ -344,6 +350,9 @@ export interface CreateQtShareRequest {
   isAnonymous?: boolean;
   /** 오늘의 묵상(공식 묵상)으로 올리기 — 관리자만 켤 수 있다. 켜면 익명은 꺼진다 (SCRUM-336) */
   isOfficial?: boolean;
+  /** 업로드 예약 시각(ISO) — 오늘의 묵상에만 쓸 수 있다. 그 시각에 공개되고 알림이 간다.
+   *  수정에서 null을 보내면 예약을 풀고 바로 공개한다 (SCRUM-341) */
+  publishAt?: string | null;
 }
 
 /**

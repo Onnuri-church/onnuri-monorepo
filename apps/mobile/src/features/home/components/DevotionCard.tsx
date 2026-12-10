@@ -1,5 +1,4 @@
 import { Pressable, Text, View } from "react-native";
-import { useTranslation } from "react-i18next";
 
 import { Icon } from "../../../shared/components/base/Icon";
 
@@ -16,9 +15,9 @@ interface DevotionCardProps {
 }
 
 // 홈 "오늘의 묵상" 카드 (SCRUM-336) — 가장 최근 공식 묵상 1건. 카드 전체가 눌려 상세로 간다.
+// "전체보기" 문구는 두지 않는다 — 카드 자체가 눌리고, 섹션 제목의 화살표가 목록으로 간다.
 // 기도제목 카드와 같은 테두리·모서리를 쓴다 (홈 안에서 카드 모양을 하나로 맞춘다).
 export function DevotionCard({ dateLabel, author, passage, title, excerpt, onPress }: DevotionCardProps) {
-  const { t } = useTranslation();
   return (
     <Pressable
       className="rounded-5 border border-background-assistive px-5 py-5 active:opacity-70"
@@ -41,7 +40,6 @@ export function DevotionCard({ dateLabel, author, passage, title, excerpt, onPre
       <Text className="mt-3 text-body-regular text-text-neutral" numberOfLines={3}>
         {excerpt}
       </Text>
-      <Text className="mt-3 text-body-small text-primary-normal">{t("전체보기")}</Text>
     </Pressable>
   );
 }
