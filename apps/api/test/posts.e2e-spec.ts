@@ -1142,4 +1142,87 @@ describe('Posts (e2e)', () => {
       await patch(myPostId, { title: '삭제후수정' }).expect(404);
     });
   });
+
+  // 오늘의 묵상 (SCRUM-336) — 관리자가 공식 묵상으로 올린 큐티 글. 비로그인 방문자도 읽는다.
+  describe('오늘의 묵상 (isOfficial)', () => {
+    // 홈은 "가장 최근 공식 묵상 1건"을 준다 — 공용 개발 DB의 다른 글에 밀리지 않게 먼 미래 날짜를 쓴다.
+    const body = () => ({
+      eventDate: '2099-01-05',
+      title: `${FIXTURE_PREFIX}오늘의묵상`,
+      content: '은혜받은 말씀\n\n담대하라.\n\n기도',
+      passage: '고린도후서 10:1-11',
+      coverImageUrl: null,
+      imageUrls: [],
+      isAnonymous: true,
+      isOfficial: true,
+    });
+    const create = (data: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post('/posts/qt-shares')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send(data);
+    const setAdmin = (isAdmin: boolean) =>
+      prisma.user.update({ where: { id: userId }, data: { isAdmin } });
+
+    it('관리자가 아니면 공식 묵상으로 올릴 수 없다 (403)', () =>
+      create(body()).expect(403));
+
+    it('관리자가 올리면 익명이 꺼지고, 비로그인 방문자도 홈·목록·상세에서 본다', async () => {
+      await setAdmin(true);
+      try {
+        const created = await create(body()).expect(201);
+        const detail = created.body as QtShareDetail;
+        expect(detail.isOfficial).toBe(true);
+        expect(detail.isAnonymous).toBe(false);
+
+        const guest = await request(app.getHttpServer())
+          .get(`/posts/qt-shares/${detail.id}`)
+          .expect(200);
+        expect((guest.body as QtShareDetail).likedByMe).toBe(false);
+
+        const list = await request(app.getHttpServer())
+          .get('/posts/qt-shares?official=true&year=2099&month=1')
+          .expect(200);
+        const items = (list.body as QtShareListResponse).items;
+        expect(items.map((item) => item.id)).toContain(detail.id);
+        expect(items.every((item) => item.isOfficial === true)).toBe(true);
+
+        const home = await request(app.getHttpServer())
+          .get('/posts/home')
+          .expect(200);
+        const homeBody = home.body as {
+          devotion: { id: string; passage: string; excerpt: string } | null;
+          qtShares: { id: string }[];
+        };
+        expect(homeBody.devotion?.id).toBe(detail.id);
+        expect(homeBody.devotion?.passage).toBe('고린도후서 10:1-11');
+        // 줄바꿈은 한 칸으로 줄여서 준다
+        expect(homeBody.devotion?.excerpt).toBe('은혜받은 말씀 담대하라. 기도');
+
+        // 로그인한 홈의 큐티나눔 줄에는 공식 묵상이 섞이지 않는다
+        const memberHome = await request(app.getHttpServer())
+          .get('/posts/home')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .expect(200);
+        expect(
+          (memberHome.body as typeof homeBody).qtShares.map((qt) => qt.id),
+        ).not.toContain(detail.id);
+
+        // 관리자가 아니게 되면 공식 표시를 끌 수도 없다
+        await setAdmin(false);
+        await request(app.getHttpServer())
+          .patch(`/posts/qt-shares/${detail.id}`)
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ isOfficial: false })
+          .expect(403);
+      } finally {
+        await setAdmin(false);
+      }
+    });
+
+    it('비로그인 방문자는 공식 묵상이 아닌 목록은 못 본다 (401)', () =>
+      request(app.getHttpServer())
+        .get('/posts/qt-shares?year=2025&month=3')
+        .expect(401));
+  });
 });

@@ -58,4 +58,9 @@ export class UpdateQtShareDto {
   @IsOptional()
   @IsBoolean()
   isAnonymous?: boolean;
+
+  // 오늘의 묵상 여부 바꾸기 — 생략하면 그대로 둔다. 관리자만 바꿀 수 있다 (SCRUM-336).
+  @IsOptional()
+  @IsBoolean()
+  isOfficial?: boolean;
 }

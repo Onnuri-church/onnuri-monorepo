@@ -56,4 +56,9 @@ export class CreateQtShareDto {
   @IsOptional()
   @IsBoolean()
   isAnonymous?: boolean;
+
+  // 오늘의 묵상(공식 묵상)으로 올리기 — 관리자만 켤 수 있다 (권한은 서비스가 본다, SCRUM-336).
+  @IsOptional()
+  @IsBoolean()
+  isOfficial?: boolean;
 }

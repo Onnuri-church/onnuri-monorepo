@@ -40,6 +40,8 @@ export interface QtShareListItem {
   likeCount: number;
   /** 로그인한 내가 좋아요를 눌렀는지 — 하트를 채운 상태로 그릴지 정한다 */
   likedByMe: boolean;
+  /** 오늘의 묵상(공식 묵상)인지 — 이전 서버 응답에는 없을 수 있다 (SCRUM-336) */
+  isOfficial?: boolean;
 }
 
 /**
@@ -88,6 +90,8 @@ export interface QtShareDetail {
   canManage: boolean;
   /** 익명으로 쓴 글인지 — 수정 화면 프리필용. 이름은 authorName이 이미 "익명"/"익명(실명)"으로 내려온다 */
   isAnonymous: boolean;
+  /** 오늘의 묵상(공식 묵상)인지 — 이전 서버 응답에는 없을 수 있다 (SCRUM-336) */
+  isOfficial?: boolean;
 }
 
 /** 셀 소식 목록 항목 (GET /posts/cell-news?cellId=). */
@@ -232,6 +236,22 @@ export interface HomeTeamActivity {
 export interface HomePostsResponse {
   qtShares: HomeQtShare[];
   teamActivities: HomeTeamActivity[];
+  /** 가장 최근 오늘의 묵상 1건 — 없으면 null. 비로그인 방문자에게도 내려간다.
+   *  이전 서버 응답에는 없을 수 있다 (SCRUM-336) */
+  devotion?: HomeDevotion | null;
+}
+
+/** 홈 "오늘의 묵상" 카드 (SCRUM-336). */
+export interface HomeDevotion {
+  id: string;
+  authorName: string;
+  /** 묵상 날짜 — "12월 10일" */
+  dateLabel: string;
+  /** 본문 범위 — "고린도후서 10:1-11". 구절 내용이 아니라 범위만 담는다 */
+  passage: string | null;
+  title: string;
+  /** 본문 앞부분 — 카드는 3줄까지만 보여준다 */
+  excerpt: string;
 }
 
 /** 부서활동 상세 (GET /posts/team-activities/:id). */
@@ -322,6 +342,8 @@ export interface CreateQtShareRequest {
   imageUrls: string[];
   /** 익명으로 쓰기 — 생략하면 기명. 일반 회원에겐 "익명", 관리자·작성자에겐 "익명(실명)"으로 보인다 */
   isAnonymous?: boolean;
+  /** 오늘의 묵상(공식 묵상)으로 올리기 — 관리자만 켤 수 있다. 켜면 익명은 꺼진다 (SCRUM-336) */
+  isOfficial?: boolean;
 }
 
 /**

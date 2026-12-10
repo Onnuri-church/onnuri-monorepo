@@ -18,6 +18,10 @@ import {useSubmitLock} from "../../shared/hooks/useSubmitLock";
 import type {RootStackParamList} from "../../shared/types/navigation";
 import {createQtShare, fetchQtDetails, updateQtShare} from "./api";
 import { KeyboardAvoidingContainer } from "../../shared/components/base/KeyboardAvoidingContainer";
+import { useMe } from "../profile/useMe";
+
+// 오늘의 묵상을 켰을 때 빈 내용 칸에 채워 주는 틀 (SCRUM-336) — 목사님이 카톡방에 올리던 순서 그대로다.
+const DEVOTION_TEMPLATE = "은혜받은 말씀\n\n\n은혜 받은 내용\n\n\n기도\n";
 
 export function QtBoardWriteScreen () {
     const {t} = useTranslation()
@@ -35,6 +39,16 @@ export function QtBoardWriteScreen () {
     const [bodyPhotoUris, setBodyPhotoUris] = useState<string[]>([])
     // 익명으로 쓰기 — 일반 회원에겐 "익명", 관리자·작성자 본인에겐 "익명(실명)"으로 보인다 (기도제목과 같은 규칙).
     const [anonymous, setAnonymous] = useState(false)
+    // 오늘의 묵상(공식 묵상)으로 올리기 — 관리자에게만 스위치가 보인다 (SCRUM-336). 권한은 서버가 다시 본다.
+    const isAdmin = useMe()?.isAdmin === true
+    const [official, setOfficial] = useState(false)
+    const handleOfficialChange = (next: boolean) => {
+        setOfficial(next)
+        if (!next) return
+        // 공식 묵상은 익명으로 올리지 않는다. 내용이 비어 있을 때만 틀을 채운다 — 쓰던 글은 건드리지 않는다.
+        setAnonymous(false)
+        if (content.trim() === "") setContent(DEVOTION_TEMPLATE)
+    }
 
     // 상세 화면과 같은 캐시 키라, 상세에서 들어오면 이미 받아둔 글로 바로 채워진다.
     const {data: editingPost} = useQuery({
@@ -55,6 +69,7 @@ export function QtBoardWriteScreen () {
         setBackgroundPhotoUri(editingPost.coverImageUrl)
         setBodyPhotoUris(editingPost.imageUrls)
         setAnonymous(editingPost.isAnonymous)
+        setOfficial(editingPost.isOfficial === true)
         setPrefilled(true)
     }, [editingPost])
 
@@ -64,7 +79,7 @@ export function QtBoardWriteScreen () {
 
     // 쓰던 내용이 있는 채로 뒤로가기를 누르면 확인을 받는다. 등록에 성공해 화면이 닫힐 때는 막지 않는다(locked).
     const dirty = useFormDirty(
-        {selectDate, verse, title, content, backgroundPhotoUri, bodyPhotoUris, anonymous},
+        {selectDate, verse, title, content, backgroundPhotoUri, bodyPhotoUris, anonymous, official},
         editingId === undefined || prefilled,
     )
     const discardDialog = useDiscardGuard({dirty, submitting: locked, mode: editingId ? "edit" : "write"})
@@ -86,6 +101,8 @@ export function QtBoardWriteScreen () {
                 coverImageUrl,
                 imageUrls,
                 isAnonymous: anonymous,
+                // 관리자만 보낸다 — 일반 회원이 보내면 서버가 403으로 막는다.
+                ...(isAdmin && {isOfficial: official}),
             }
             return editingId ? updateQtShare(editingId, body) : createQtShare(body)
         },
@@ -127,10 +144,20 @@ export function QtBoardWriteScreen () {
                     contentContainerClassName="justify-start pt-8 pb-20 px-5 gap-8"
                     keyboardShouldPersistTaps="handled"
                 >
-                    <View className="flex-row items-center justify-between">
-                        <Text className="text-body-main text-text-normal">{t("익명으로 작성")}</Text>
-                        <Toggle value={anonymous} onValueChange={setAnonymous}/>
-                    </View>
+                    {isAdmin && (
+                        <View className="flex-row items-center justify-between">
+                            <Text className="text-body-main text-text-normal">{t("오늘의 묵상으로 올리기")}</Text>
+                            <Toggle value={official} onValueChange={handleOfficialChange}/>
+                        </View>
+                    )}
+
+                    {/* 오늘의 묵상은 익명으로 올리지 않는다 — 켜져 있으면 익명 줄을 숨긴다. */}
+                    {!official && (
+                        <View className="flex-row items-center justify-between">
+                            <Text className="text-body-main text-text-normal">{t("익명으로 작성")}</Text>
+                            <Toggle value={anonymous} onValueChange={setAnonymous}/>
+                        </View>
+                    )}
 
                     <DateField label={t("날짜")} placeholder={t("날짜를 입력해주세요")} value={selectDate} onChange={setSelectDate}/>
 

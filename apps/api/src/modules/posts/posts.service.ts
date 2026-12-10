@@ -133,6 +133,16 @@ function qtAuthorName(
 }
 const HOME_TEAM_ACTIVITY_COUNT = 5;
 
+// 홈 "오늘의 묵상" 카드에 싣는 본문 앞부분 (SCRUM-336). 카드는 3줄만 보여 주므로 넉넉히 자른다.
+// 줄바꿈·연속 공백은 한 칸으로 줄인다 — 빈 줄이 많은 글도 카드에서 글이 이어져 보이게.
+const DEVOTION_EXCERPT_LENGTH = 160;
+export function toDevotionExcerpt(content: string): string {
+  const flat = content.replace(/\s+/g, ' ').trim();
+  return flat.length <= DEVOTION_EXCERPT_LENGTH
+    ? flat
+    : `${flat.slice(0, DEVOTION_EXCERPT_LENGTH)}…`;
+}
+
 // 목록 카드의 본문 미리보기. 카드가 한 줄만 보여주므로 줄바꿈 이후는 버린다.
 function toDescription(content: string): string {
   return content.split('\n')[0];
@@ -179,7 +189,7 @@ export class PostsService {
   async findHomePosts(userId?: string): Promise<HomePostsResponse> {
     // 큐티나눔은 회원 전용 — 게스트(토큰 없음)에게는 목록을 비운다.
     const admin = userId ? await this.isAdminUser(userId) : false;
-    const [qtShares, teamActivities] = await Promise.all([
+    const [qtShares, teamActivities, devotion] = await Promise.all([
       !userId
         ? undefined
         : this.prisma.post.findMany({
@@ -187,6 +197,8 @@ export class PostsService {
               board: 'QT_SHARE',
               deletedAt: null,
               author: visibleAuthorWhere(),
+              // 오늘의 묵상은 홈 맨 위 카드로 따로 보여서 이 목록에서는 뺀다 (SCRUM-336).
+              qtShare: { isOfficial: false },
             },
             select: {
               id: true,
@@ -223,9 +235,37 @@ export class PostsService {
         orderBy: [{ createdAt: 'desc' }],
         take: HOME_TEAM_ACTIVITY_COUNT,
       }),
+      // 오늘의 묵상 — 가장 최근 공식 묵상 1건. 비로그인 방문자에게도 준다 (SCRUM-336).
+      this.prisma.post.findFirst({
+        where: {
+          board: 'QT_SHARE',
+          deletedAt: null,
+          author: visibleAuthorWhere(),
+          qtShare: { isOfficial: true },
+        },
+        select: {
+          id: true,
+          title: true,
+          content: true,
+          eventDate: true,
+          author: { select: { name: true } },
+          qtShare: { select: { passage: true } },
+        },
+        orderBy: [{ eventDate: 'desc' }, { createdAt: 'desc' }],
+      }),
     ]);
 
     return {
+      devotion: devotion
+        ? {
+            id: devotion.id,
+            authorName: devotion.author.name,
+            dateLabel: devotion.eventDate ? toDayLabel(devotion.eventDate) : '',
+            passage: devotion.qtShare?.passage ?? null,
+            title: devotion.title ?? '',
+            excerpt: toDevotionExcerpt(devotion.content),
+          }
+        : null,
       qtShares: (qtShares ?? []).map((post) => ({
         id: post.id,
         authorName: qtAuthorName(
@@ -255,17 +295,30 @@ export class PostsService {
   // 올해까지 내려준다 (해가 바뀌면 앱 수정 없이 자동으로 늘어난다).
   async findQtShares(
     userId: string | undefined,
-    query: { year?: number; month?: number; mine?: boolean },
+    query: {
+      year?: number;
+      month?: number;
+      mine?: boolean;
+      official?: boolean;
+    },
   ): Promise<QtShareListResponse> {
     if (query.mine && !userId) {
       throw new UnauthorizedException('내 글은 로그인 후 볼 수 있어요.');
     }
+    // 비로그인 방문자는 오늘의 묵상만 본다 — 성도들의 나눔은 회원 전용이다 (SCRUM-336).
+    if (!userId && !query.official) {
+      throw new UnauthorizedException('큐티나눔은 로그인 후 볼 수 있어요.');
+    }
+    const officialOnly = query.official
+      ? { qtShare: { isOfficial: true } }
+      : {};
     const scope = {
       board: 'QT_SHARE' as const,
       deletedAt: null,
       eventDate: { not: null },
       author: visibleAuthorWhere(),
       ...(query.mine && { authorId: userId }),
+      ...officialOnly,
     };
     const admin = userId ? await this.isAdminUser(userId) : false;
 
@@ -278,6 +331,7 @@ export class PostsService {
           deletedAt: null,
           eventDate: { not: null },
           author: visibleAuthorWhere(),
+          ...officialOnly,
         },
         orderBy: { eventDate: 'asc' },
         select: { eventDate: true },
@@ -326,7 +380,7 @@ export class PostsService {
         eventDate: true,
         authorId: true,
         author: { select: { name: true, avatarUrl: true, withdrawnAt: true } },
-        qtShare: { select: { isAnonymous: true } },
+        qtShare: { select: { isAnonymous: true, isOfficial: true } },
         _count: { select: { likes: true } },
         // 내 좋아요만 한 건 집어온다 — 행이 있으면 내가 누른 것 (전체를 받아서 세지 않는다).
         likes: { where: myLikeFilter(userId), select: { id: true } },
@@ -350,6 +404,7 @@ export class PostsService {
       description: post.content,
       likeCount: post._count.likes,
       likedByMe: post.likes.length > 0,
+      isOfficial: post.qtShare?.isOfficial === true,
     }));
 
     return { years, selectedYear: year, selectedMonth: month, items };
@@ -372,7 +427,9 @@ export class PostsService {
         createdAt: true,
         authorId: true,
         author: { select: { name: true, avatarUrl: true, withdrawnAt: true } },
-        qtShare: { select: { passage: true, isAnonymous: true } },
+        qtShare: {
+          select: { passage: true, isAnonymous: true, isOfficial: true },
+        },
         // 본문사진. 배경사진(coverImageUrl)과 달리 Image 테이블에 쌓이고 순서가 있다.
         images: {
           where: { kind: 'POST_CONTENT' },
@@ -385,6 +442,11 @@ export class PostsService {
       },
     });
     if (!post) throw new NotFoundException('게시글을 찾을 수 없습니다.');
+    const isOfficial = post.qtShare?.isOfficial === true;
+    // 비로그인 방문자는 오늘의 묵상만 읽는다 (SCRUM-336).
+    if (!userId && !isOfficial) {
+      throw new UnauthorizedException('큐티나눔은 로그인 후 볼 수 있어요.');
+    }
     const isAdmin = userId ? await this.isAdminUser(userId) : false;
 
     const isAnonymous = post.qtShare?.isAnonymous === true;
@@ -399,6 +461,7 @@ export class PostsService {
       // 익명 글은 프로필 사진도 숨긴다 — 이름보다 식별력이 세다 (관리자에게도 숨김, 기도제목과 같음).
       authorAvatarUrl: isAnonymous ? null : post.author.avatarUrl,
       isAnonymous,
+      isOfficial,
       dateLabel: post.eventDate ? toDayLabel(post.eventDate) : '',
       // 수정 화면 프리필용 원본 날짜 (YYYY-MM-DD)
       eventDate: post.eventDate ? toDateValue(post.eventDate) : null,
@@ -431,6 +494,8 @@ export class PostsService {
     dto: CreateQtShareDto,
   ): Promise<QtShareDetail> {
     await assertSensitiveConsent(this.prisma, userId);
+    const isOfficial = dto.isOfficial === true;
+    if (isOfficial) await this.assertCanPostOfficial(userId);
     const post = await this.prisma.post.create({
       data: {
         board: 'QT_SHARE',
@@ -442,7 +507,9 @@ export class PostsService {
         qtShare: {
           create: {
             passage: dto.passage,
-            isAnonymous: dto.isAnonymous === true,
+            // 오늘의 묵상은 누가 썼는지가 곧 내용이라 익명으로 올리지 않는다.
+            isAnonymous: !isOfficial && dto.isAnonymous === true,
+            isOfficial,
           },
         },
         images: { create: toImageRows(dto.imageUrls, userId) },
@@ -460,8 +527,10 @@ export class PostsService {
       users.map((user) => user.id),
       {
         type: 'QT_NEW',
-        title: '큐티나눔',
-        body: `새 큐티나눔이 올라왔어요: ${dto.title}`, // 제목만 — 작성자 이름은 싣지 않아 익명 글도 안전하다
+        title: isOfficial ? '오늘의 묵상' : '큐티나눔',
+        body: isOfficial
+          ? `오늘의 묵상이 올라왔어요: ${dto.title}`
+          : `새 큐티나눔이 올라왔어요: ${dto.title}`, // 제목만 — 작성자 이름은 싣지 않아 익명 글도 안전하다
         linkUrl: `qt/${post.id}`,
       },
     );
@@ -476,6 +545,10 @@ export class PostsService {
     dto: UpdateQtShareDto,
   ): Promise<QtShareDetail> {
     await this.assertMyQtShare(id, userId, 'edit');
+    // 오늘의 묵상 여부는 관리자만 바꾼다 — 끄는 것도 포함 (SCRUM-336).
+    if (dto.isOfficial !== undefined) await this.assertCanPostOfficial(userId);
+    // 오늘의 묵상으로 바꾸면 익명을 끈다 (작성과 같은 규칙).
+    const isAnonymous = dto.isOfficial === true ? false : dto.isAnonymous;
 
     await this.prisma.post.update({
       where: { id },
@@ -486,17 +559,21 @@ export class PostsService {
         coverImageUrl: dto.coverImageUrl,
         // 큐티 글에는 QtShare 행이 항상 있지만, 없더라도 말씀만 조용히 사라지지 않게 upsert한다.
         qtShare:
-          dto.passage === undefined && dto.isAnonymous === undefined
+          dto.passage === undefined &&
+          isAnonymous === undefined &&
+          dto.isOfficial === undefined
             ? undefined
             : {
                 upsert: {
                   create: {
                     passage: dto.passage ?? null,
-                    isAnonymous: dto.isAnonymous === true,
+                    isAnonymous: isAnonymous === true,
+                    isOfficial: dto.isOfficial === true,
                   },
                   update: {
                     passage: dto.passage,
-                    isAnonymous: dto.isAnonymous,
+                    isAnonymous,
+                    isOfficial: dto.isOfficial,
                   },
                 },
               },
@@ -513,6 +590,13 @@ export class PostsService {
     });
 
     return this.findQtShare(id, userId);
+  }
+
+  // 오늘의 묵상(공식 묵상)은 관리자만 올리고 바꾼다 (SCRUM-336).
+  private async assertCanPostOfficial(userId: string): Promise<void> {
+    if (!(await this.isAdminUser(userId))) {
+      throw new ForbiddenException('오늘의 묵상은 관리자만 올릴 수 있어요.');
+    }
   }
 
   // 삭제는 soft delete — 목록·상세가 deletedAt으로 거른다.

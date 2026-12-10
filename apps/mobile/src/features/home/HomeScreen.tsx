@@ -33,6 +33,7 @@ import { useAuthStore } from "../../shared/store/useAuthStore";
 import { PrayerCard } from "../prayer-board/components/PrayerCard";
 import { useHomeBanner, useHomePosts } from "./api";
 import { DepartmentActivityCard } from "./components/DepartmentActivityCard";
+import { DevotionCard } from "./components/DevotionCard";
 import { NoticeBar } from "./components/NoticeBar";
 import { QtShareRow } from "./components/QtShareRow";
 import { SectionHeader } from "./components/SectionHeader";
@@ -117,6 +118,11 @@ export function HomeScreen() {
     if (isGuest || !homeQtIds) return;
     prefetchQtDetails(queryClient, homeQtIds.split(","));
   }, [isGuest, homeQtIds, queryClient]);
+  // 오늘의 묵상 상세도 미리 받는다 — 비로그인 방문자도 읽는 글이라 게스트 여부를 가리지 않는다 (SCRUM-336).
+  const devotionId = homePosts?.devotion?.id;
+  useEffect(() => {
+    if (devotionId) prefetchQtDetails(queryClient, [devotionId]);
+  }, [devotionId, queryClient]);
 
   // 팀스토리 탭 목록도 미리 받아 둔다 — 탭을 누르면 바로 보이게 (SCRUM-242). 게스트도 보는 목록이다.
   useEffect(() => {
@@ -179,6 +185,29 @@ export function HomeScreen() {
           onPressShortcut={() => navigation.navigate("Bulletin")}
         />
       </View>
+
+      {/* 오늘의 묵상 — 가장 최근 공식 묵상 1건 (SCRUM-336). 비로그인 방문자도 본다.
+          올라온 묵상이 없으면 섹션째로 그리지 않는다. */}
+      {homePosts?.devotion && (
+        <View className="mt-8 px-5">
+          <SectionHeader
+            title={t("오늘의 묵상")}
+            onPress={() => navigation.navigate("QtBoard", { official: true })}
+          />
+          <View className="mt-4">
+            <DevotionCard
+              dateLabel={homePosts.devotion.dateLabel}
+              author={homePosts.devotion.authorName}
+              passage={homePosts.devotion.passage}
+              title={homePosts.devotion.title}
+              excerpt={homePosts.devotion.excerpt}
+              onPress={() =>
+                navigation.navigate("QtBoardDetail", { id: homePosts.devotion?.id ?? "" })
+              }
+            />
+          </View>
+        </View>
+      )}
 
       <View className="mt-8 px-5">
         <SectionHeader
