@@ -17,6 +17,8 @@ export interface QtPost {
   favorite: number;
   // 내가 좋아요를 눌렀는지. 하트를 채운 상태로 그릴지 정한다.
   favorited?: boolean;
+  /** 예약 공개 전인 글의 "…공개 예정" 문구 — 작성자·관리자에게만 온다 (SCRUM-341) */
+  scheduledLabel?: string | null;
 }
 
 interface QtPostCardProps {
@@ -56,7 +58,10 @@ export function QtPostCard({ post, onPress, onFavoritePress, onMenuPress }: QtPo
         )}
       </View>
       {/* 다른 목록(셀 소식·채팅·홈 큐티 줄)의 제목과 같은 16으로 맞춘다 — 20은 이 게시판만 커 보였다 (디자인 피드백, SCRUM-317). */}
-      <Text className="mt-4 text-body-large text-text-normal">{post.title}</Text>
+      {post.scheduledLabel ? (
+        <Text className="mt-4 text-body-small text-primary-normal">{post.scheduledLabel}</Text>
+      ) : null}
+      <Text className={post.scheduledLabel ? "mt-1 text-body-large text-text-normal" : "mt-4 text-body-large text-text-normal"}>{post.title}</Text>
       <Text className="mt-2 text-body-medium text-text-neutral" numberOfLines={2}>
         {post.description}
       </Text>

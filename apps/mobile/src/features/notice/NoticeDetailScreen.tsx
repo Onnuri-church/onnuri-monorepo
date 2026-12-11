@@ -9,6 +9,7 @@ import { AppDialog, type AppDialogRef } from "../../shared/components/base/AppDi
 import { Header } from "../../shared/components/base/Header";
 import type { RootStackParamList } from "../../shared/types/navigation";
 import { useMe } from "../profile/useMe";
+import { canStaff } from "../../shared/utils/staff";
 import { LinkifiedText } from "../team-space/components/LinkifiedText";
 import { toNoticeDateLabel, useDeleteNotice, useNotice } from "./api";
 
@@ -20,7 +21,8 @@ export function NoticeDetailScreen() {
   const { params } = useRoute<RouteProp<RootStackParamList, "NoticeDetail">>();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { data: notice, isLoading } = useNotice(params.id);
-  const isAdmin = useMe()?.isAdmin === true;
+  // 공지 등록·수정·삭제는 관리자와 임원 (SCRUM-342)
+  const isAdmin = canStaff(useMe(), "manageNotices");
   const deleteNotice = useDeleteNotice();
   const deleteDialogRef = useRef<AppDialogRef>(null);
 

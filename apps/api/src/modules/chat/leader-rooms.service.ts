@@ -124,6 +124,7 @@ export class LeaderRoomsService {
         name: true,
         avatarUrl: true,
         isAdmin: true,
+        isExecutive: true,
         teamMemberships: {
           where: { endedAt: null, role: 'LEADER', team: { deletedAt: null } },
           select: { team: { select: { name: true } } },
@@ -142,14 +143,16 @@ export class LeaderRoomsService {
     return users
       .map((user): LeaderRoomCandidate => {
         const cell = user.cellMemberships[0];
-        // 가장 높은 등급 하나만 보여준다: 관리자 > 팀장 > 셀장 > 부셀장
+        // 가장 높은 등급 하나만 보여준다: 관리자 > 임원 > 팀장 > 셀장 > 부셀장
         const grade: LeaderGrade = user.isAdmin
           ? 'admin'
-          : user.teamMemberships.length > 0
-            ? 'teamLeader'
-            : cell?.role === 'LEADER'
-              ? 'cellLeader'
-              : 'viceLeader';
+          : user.isExecutive
+            ? 'executive'
+            : user.teamMemberships.length > 0
+              ? 'teamLeader'
+              : cell?.role === 'LEADER'
+                ? 'cellLeader'
+                : 'viceLeader';
         return {
           id: user.id,
           name: user.name,
@@ -352,7 +355,7 @@ export class LeaderRoomsService {
     });
     if (!user) {
       throw new ForbiddenException(
-        '전체 리더 방은 팀장·셀장·관리자만 쓸 수 있어요.',
+        '전체 리더 방은 팀장·셀장·임원·관리자만 쓸 수 있어요.',
       );
     }
     return { isAdmin: user.isAdmin };

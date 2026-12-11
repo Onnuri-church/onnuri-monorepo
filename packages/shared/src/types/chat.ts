@@ -267,7 +267,7 @@ export interface LeaderRoomDetail {
 }
 
 /** 리더 방에 넣을 수 있는 사람의 등급 */
-export type LeaderGrade = "admin" | "teamLeader" | "cellLeader" | "viceLeader";
+export type LeaderGrade = "admin" | "executive" | "teamLeader" | "cellLeader" | "viceLeader";
 
 /** GET /leader-rooms/candidates 응답 항목 (관리자 전용) — 방 만들기·멤버 추가의 선택지 */
 export interface LeaderRoomCandidate {

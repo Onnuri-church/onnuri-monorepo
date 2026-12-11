@@ -15,7 +15,7 @@ export type RootTabParamList = {
 export type RootStackParamList = {
   Main: undefined;
   // mine: true면 "내 글" 상태로 열린다 (마이페이지 큐티나눔 통계 탭).
-  QtBoard: { mine?: boolean } | undefined;
+  QtBoard: { mine?: boolean; official?: boolean } | undefined;
   QtBoardDetail: { id: string };
   // id가 있으면 수정 모드 — 기존 글 내용을 채운 채 열린다 (상세의 ⋮ > 수정하기에서 진입).
   QtBoardWrite: { id: string } | undefined;

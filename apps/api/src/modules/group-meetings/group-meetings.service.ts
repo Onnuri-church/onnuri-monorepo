@@ -17,6 +17,7 @@ import {
   groupScopeWhere,
   visibleAuthorWhere,
 } from '../../common/review/review-scope';
+import { can } from '../../common/utils/permissions';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadsService } from '../uploads/uploads.service';
 import { AddPhotosDto } from './dto/add-photos.dto';
@@ -272,15 +273,9 @@ export class GroupMeetingsService {
     const mine = userId
       ? (group.members.find((m) => m.userId === userId) ?? null)
       : null;
-    const isAdmin = userId
-      ? ((
-          await this.prisma.user.findUnique({
-            where: { id: userId },
-            select: { isAdmin: true },
-          })
-        )?.isAdmin ?? false)
-      : false;
-    const canManage = isAdmin || mine?.role === 'LEADER';
+    // 관리자·임원은 모든 소그룹을 관리한다 (SCRUM-342).
+    const isStaff = userId ? await this.canManageGroups(userId) : false;
+    const canManage = isStaff || mine?.role === 'LEADER';
     const status = this.toStatus(group);
 
     const isGuest = !userId;
@@ -422,9 +417,9 @@ export class GroupMeetingsService {
       (nextLeaderIds.length !== currentLeaderIds.length ||
         nextLeaderIds.some((leaderId) => !currentLeaderIds.includes(leaderId)));
     if (leadersChanged && nextLeaderIds) {
-      if (!(await this.isAdmin(requesterId))) {
+      if (!(await this.canManageGroups(requesterId))) {
         throw new ForbiddenException(
-          '소그룹장 임명·해제는 관리자만 할 수 있어요.',
+          '소그룹장 임명·해제는 관리자·임원만 할 수 있어요.',
         );
       }
       const found = await this.prisma.user.count({
@@ -700,12 +695,13 @@ export class GroupMeetingsService {
     }
   }
 
-  private async isAdmin(userId: string): Promise<boolean> {
+  // 모든 소그룹을 관리할 수 있는 등급인지 — 관리자와 임원 (SCRUM-342).
+  private async canManageGroups(userId: string): Promise<boolean> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { isAdmin: true },
+      select: { isAdmin: true, isExecutive: true },
     });
-    return user?.isAdmin ?? false;
+    return can(user, 'manageHobbyGroups');
   }
 
   // 모집 상태 — CLOSED로 마감했거나 모집 마감일이 지났으면 닫힘 (DB는 건드리지 않는다).
@@ -741,11 +737,7 @@ export class GroupMeetingsService {
     });
     if (!group) throw new NotFoundException('모임을 찾을 수 없습니다.');
     if (group.members.length === 0) {
-      const requester = await this.prisma.user.findUnique({
-        where: { id: requesterId },
-        select: { isAdmin: true },
-      });
-      if (!requester?.isAdmin) {
+      if (!(await this.canManageGroups(requesterId))) {
         throw new ForbiddenException(
           '참여 중인 멤버만 사진을 올릴 수 있습니다.',
         );
@@ -794,13 +786,9 @@ export class GroupMeetingsService {
     if (!group) throw new NotFoundException('모임을 찾을 수 없습니다.');
     if (group.members.length > 0) return;
 
-    const requester = await this.prisma.user.findUnique({
-      where: { id: requesterId },
-      select: { isAdmin: true },
-    });
-    if (!requester?.isAdmin) {
+    if (!(await this.canManageGroups(requesterId))) {
       throw new ForbiddenException(
-        '소그룹장 또는 관리자만 관리할 수 있습니다.',
+        '소그룹장·임원·관리자만 관리할 수 있습니다.',
       );
     }
   }

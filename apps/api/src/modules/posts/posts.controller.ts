@@ -48,7 +48,9 @@ export class PostsController {
   }
 
   // 큐티나눔은 로그인한 회원만 열람한다 (2026-10-13 확정: 개인적인 나눔이라 게스트에게 공개하지 않음).
-  @UseGuards(JwtAuthGuard)
+  // 예외는 오늘의 묵상(공식 묵상)뿐이다 — 비로그인 방문자도 읽는다 (SCRUM-336). 그래서 토큰은
+  // 선택으로 받고, "토큰이 없으면 공식 묵상만"이라는 판단은 서비스가 한다.
+  @UseGuards(OptionalJwtAuthGuard)
   @Get('qt-shares')
   findQtShares(
     @CurrentUser() user: JwtPayload | undefined,
@@ -57,10 +59,13 @@ export class PostsController {
     return this.postsService.findQtShares(user?.sub, query);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(OptionalJwtAuthGuard)
   @Get('qt-shares/:id')
-  findQtShare(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
-    return this.postsService.findQtShare(id, user.sub);
+  findQtShare(
+    @CurrentUser() user: JwtPayload | undefined,
+    @Param('id') id: string,
+  ) {
+    return this.postsService.findQtShare(id, user?.sub);
   }
 
   // 셀 소식 — 열람·작성은 그 셀 셀원·관리자만, 삭제는 작성자·셀장·관리자만

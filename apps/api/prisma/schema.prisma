@@ -135,7 +135,9 @@ model User {
   phone     String? // 연락처 — 프로필에서 직접 입력 (소셜 로그인 미제공, 본인인증 없음)
   avatarUrl String?
   intro     String? // 한 줄 소개
-  isAdmin   Boolean   @default(false) // 관리자(임원) — 임원이 수동 지정
+  isAdmin   Boolean   @default(false) // 관리자 — 수동 지정
+  // 임원 (SCRUM-342) — 관리자가 회원 관리에서 지정. 할 수 있는 일은 common/utils/permissions.ts의 권한표.
+  isExecutive Boolean @default(false)
   // 청년부 1부·2부를 관리자가 직접 지정한 값 (SCRUM-292). null이면 생년월일로 자동 계산한다
   // (연 나이 20~27 → 1부, 28 이상 → 2부). 특별한 경우에만 채운다.
   partOverride YouthPart?
@@ -822,6 +824,12 @@ model QtShare {
   passage String? // 말씀 구절 (룻기 2:16-23). 나눔 날짜 = Post.eventDate
   // 일반 유저에겐 "익명", 관리자·작성자 본인에겐 "익명(실명)" — 기도제목과 같은 규칙.
   isAnonymous Boolean @default(false)
+  // 오늘의 묵상 (SCRUM-336) — 관리자가 공식 묵상으로 올린 글. 홈 카드에 뜨고 비로그인 방문자도 읽는다.
+  isOfficial  Boolean @default(false)
+  // 업로드 예약 (SCRUM-341) — 이 시각 전에는 작성자·관리자에게만 보인다. null이면 바로 공개된 글.
+  publishAt         DateTime?
+  // 예약 공개 알림을 보낸 시각 — 1분마다 도는 작업이 같은 글에 알림을 두 번 보내지 않게 먼저 찍는다.
+  publishNotifiedAt DateTime?
 }
 
 model PrayerRequest {

@@ -58,4 +58,15 @@ export class UpdateQtShareDto {
   @IsOptional()
   @IsBoolean()
   isAnonymous?: boolean;
+
+  // 오늘의 묵상 여부 바꾸기 — 생략하면 그대로 둔다. 관리자만 바꿀 수 있다 (SCRUM-336).
+  @IsOptional()
+  @IsBoolean()
+  isOfficial?: boolean;
+
+  // 업로드 예약 시각 (SCRUM-341) — ISO 시각. 오늘의 묵상에만 쓸 수 있고 지금보다 뒤여야 한다
+  // (서비스가 본다). 수정에서 null은 "예약을 풀고 바로 공개"다.
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  publishAt?: string | null;
 }

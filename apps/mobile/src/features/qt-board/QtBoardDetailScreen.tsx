@@ -18,6 +18,8 @@ import { usePostViewerMenu } from "../report/usePostViewerMenu";
 import { usePhotoRatio } from "../../shared/hooks/usePhotoRatio";
 import { ChatImageViewer } from "../chat/components/ChatImageViewer";
 import { LoopingPhotoStrip } from "../../shared/components/composed/LoopingPhotoStrip";
+import { useAuthStore } from "../../shared/store/useAuthStore";
+import { showLoginRequired } from "../../shared/utils/loginRequired";
 
 // 본문사진 캐러셀의 좌우 여백. 아래 ScrollView의 mx-5(한 칸 4px × 5)와 같은 값이어야 한다 —
 // 사진 폭을 여기서 빼서 계산하므로 한쪽만 바꾸면 페이징이 어긋난다.
@@ -77,7 +79,7 @@ export function QtBoardDetailScreen() {
             header: () => (
                 <Header
                     variant="sub"
-                    title={t("큐티나눔")}
+                    title={data?.isOfficial ? t("오늘의 묵상") : t("큐티나눔")}
                     rightAction={canManage || viewerItems.length > 0 ? "more" : "none"}
                     menuItems={canManage ? [
                         ...(data?.isMine
@@ -98,7 +100,7 @@ export function QtBoardDetailScreen() {
                 />
             ),
         });
-    }, [navigation, canManage, data?.isMine, id, t, viewerItems]);
+    }, [navigation, canManage, data?.isMine, data?.isOfficial, id, t, viewerItems]);
 
     const confirmDelete = () => {
         dialogRef.current?.close();
@@ -129,6 +131,11 @@ export function QtBoardDetailScreen() {
 
     // data가 확정된 뒤에 만든다 — 위에 두면 로딩 중의 undefined까지 다뤄야 한다.
     const handleFavoritePress = () => {
+        // 오늘의 묵상은 비로그인 방문자도 읽는다 — 좋아요만 로그인을 안내한다 (SCRUM-336).
+        if (useAuthStore.getState().session.status !== "authenticated") {
+            showLoginRequired(t("좋아요는 로그인 후 누를 수 있어요."));
+            return;
+        }
         toggleLike({postId: id, likedByMe: data.likedByMe});
     };
 
@@ -171,6 +178,10 @@ export function QtBoardDetailScreen() {
                 </View>
                 <View className="py-10 px-5">
                     <View className="flex items-center justify-center">
+                        {/* 예약 공개 전인 글 — 작성자·관리자에게만 보인다 (SCRUM-341) */}
+                        {data.scheduledLabel ? (
+                            <Text className="mb-2 text-body-small text-primary-normal text-center">{data.scheduledLabel}</Text>
+                        ) : null}
                         <Text className="text-heading-small text-text-normal text-center">{data.title}</Text>
                         {/* 말씀 구절은 비워둘 수 있다(QtShare.passage가 nullable) —
                             없을 때 아이콘만 덩그러니 남지 않게 줄째로 뺀다. */}

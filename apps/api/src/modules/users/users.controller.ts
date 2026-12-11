@@ -18,8 +18,9 @@ import {
   RateLimit,
 } from '../../common/decorators/rate-limit.decorator';
 import { AdminGuard } from '../../common/guards/admin.guard';
+import { RequireCapability, StaffGuard } from '../../common/guards/staff.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import type { JwtPayload } from '../auth/strategies/jwt.strategy';
+import type { AuthUser, JwtPayload } from '../auth/strategies/jwt.strategy';
 import { RegisterPushTokenDto } from './dto/register-push-token.dto';
 import { SuspendUserDto } from './dto/suspend-user.dto';
 import { UpdateAdminMemberDto } from './dto/update-admin-member.dto';
@@ -33,11 +34,19 @@ import { UsersService } from './users.service';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  // 회원 관리 목록·셀장/부셀장 선택지 (관리자 전용).
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  // 회원 관리 목록·셀장/부셀장 선택지 — 관리자와 임원 (SCRUM-342).
+  @UseGuards(JwtAuthGuard, StaffGuard)
+  @RequireCapability('manageMembers')
   @Get()
   findAll() {
     return this.usersService.findAllForAdmin();
+  }
+
+  // 임원 전체 해제 (SCRUM-342) — 해가 바뀌어 임원이 교체될 때 한 번에 푼다. 관리자만.
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Post('executives/clear')
+  clearExecutives() {
+    return this.usersService.clearExecutives();
   }
 
   @UseGuards(JwtAuthGuard)
@@ -135,17 +144,24 @@ export class UsersController {
   }
 
   // :id 라우트들은 'me'보다 뒤에 둔다 — Express는 등록 순서대로 매칭해서 앞에 두면
-  // ':id'가 'me'를 회원 id로 먹는다. 전부 관리자 전용 (회원 관리 화면).
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  // ':id'가 'me'를 회원 id로 먹는다. 보기·수정은 관리자와 임원, 삭제·이용 정지는 관리자만 (회원 관리 화면).
+  @UseGuards(JwtAuthGuard, StaffGuard)
+  @RequireCapability('manageMembers')
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.usersService.findDetailForAdmin(id);
   }
 
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  // 임원은 기본 정보와 1부·2부만 고친다 — 소속·권한·등급은 관리자만 (서비스가 본다).
+  @UseGuards(JwtAuthGuard, StaffGuard)
+  @RequireCapability('manageMembers')
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateAdminMemberDto) {
-    return this.usersService.updateByAdmin(id, dto);
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateAdminMemberDto,
+  ) {
+    return this.usersService.updateByAdmin(id, dto, user);
   }
 
   @UseGuards(JwtAuthGuard, AdminGuard)

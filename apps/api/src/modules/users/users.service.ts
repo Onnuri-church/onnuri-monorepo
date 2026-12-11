@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -126,8 +127,9 @@ export class UsersService {
     // 1부·2부 계산용 — findById의 응답(User 계약)에는 없는 원본 값이라 따로 읽는다.
     const partSource = await this.prisma.user.findUnique({
       where: { id },
-      select: { birthDate: true, partOverride: true },
+      select: { birthDate: true, partOverride: true, isExecutive: true },
     });
+    const isExecutive = partSource?.isExecutive === true;
     const part = resolveYouthPart(
       partSource?.birthDate ?? null,
       partSource?.partOverride ?? null,
@@ -173,6 +175,7 @@ export class UsersService {
 
     return {
       ...user,
+      isExecutive,
       part,
       partLabel: youthPartLabel(part),
       cell: cellMembership
@@ -184,9 +187,10 @@ export class UsersService {
         user.isAdmin || grantedTeam.some((team) => team.canUploadBulletin),
       canManageBanner:
         user.isAdmin || grantedTeam.some((team) => team.canManageBanner),
-      // 전체 리더 방 진입 — 관리자, 팀장(어느 팀이든), 셀장·부셀장 (chat/leader-grade.ts와 같은 기준)
+      // 전체 리더 방 진입 — 관리자, 임원, 팀장(어느 팀이든), 셀장·부셀장 (chat/leader-grade.ts와 같은 기준)
       canUseLeaderRooms:
         user.isAdmin ||
+        isExecutive ||
         teams.some((team) => team.role === 'LEADER') ||
         cellMembership?.role === 'LEADER' ||
         cellMembership?.role === 'SUB_LEADER',
@@ -210,6 +214,7 @@ export class UsersService {
         name: true,
         avatarUrl: true,
         isAdmin: true,
+        isExecutive: true,
         cellMemberships: {
           where: { endedAt: null, cell: { deletedAt: null } },
           select: { role: true, cell: { select: { name: true } } },
@@ -237,6 +242,9 @@ export class UsersService {
         cellName: cell?.cell.name ?? null,
         // 여러 팀이면 이름을 쉼표로 이어 보여준다 — 목록·검색이 문자열 하나만 다룬다.
         teamName: teamNames.length > 0 ? teamNames.join(', ') : null,
+        // 회원 관리의 등급 필터(전체·임원·관리자)와 "임원 전체 해제"가 쓴다 (SCRUM-342)
+        isAdmin: user.isAdmin,
+        isExecutive: user.isExecutive,
         badge: user.isAdmin
           ? ('admin' as const)
           : isTeamLeader
@@ -261,6 +269,7 @@ export class UsersService {
         gender: true,
         phone: true,
         isAdmin: true,
+        isExecutive: true,
         createdAt: true,
         suspendedUntil: true,
         cellMemberships: {
@@ -312,13 +321,17 @@ export class UsersService {
       team: teams[0] ? { id: teams[0].id, name: teams[0].name } : null,
       teams,
       role,
+      isExecutive: user.isExecutive,
+      // 표시 등급은 관리자 > 임원 > 팀장 > 팔로워 > 일반
       roleLabel: user.isAdmin
         ? '관리자'
-        : isTeamLeader
-          ? '팀장'
-          : isCellLeader
-            ? '팔로워'
-            : '일반',
+        : user.isExecutive
+          ? '임원'
+          : isTeamLeader
+            ? '팀장'
+            : isCellLeader
+              ? '팔로워'
+              : '일반',
       badge: user.isAdmin
         ? 'admin'
         : isTeamLeader
@@ -382,7 +395,23 @@ export class UsersService {
   async updateByAdmin(
     id: string,
     dto: UpdateAdminMemberDto,
+    actor: { isAdmin: boolean },
   ): Promise<AdminMemberDetail> {
+    // 임원은 기본 정보(이름·생년월일·성별·연락처)와 1부·2부만 고친다 (SCRUM-342).
+    // 소속(셀·팀), 권한(팀장·셀장), 임원 지정은 관리자만 — 셀 편성과 등급을 임원이 바꾸지 못하게.
+    const adminOnlyTouched =
+      dto.cellId !== undefined ||
+      dto.teamId !== undefined ||
+      dto.teamIds !== undefined ||
+      dto.leaderTeamId !== undefined ||
+      dto.role !== undefined ||
+      dto.isExecutive !== undefined;
+    if (!actor.isAdmin && adminOnlyTouched) {
+      throw new ForbiddenException(
+        '소속·권한·등급 변경은 관리자만 할 수 있어요.',
+      );
+    }
+
     const target = await this.prisma.user.findFirst({
       where: { id, withdrawnAt: null },
       select: { id: true },
@@ -433,6 +462,9 @@ export class UsersService {
           ...(dto.partOverride !== undefined && {
             partOverride: dto.partOverride,
           }),
+          ...(dto.isExecutive !== undefined && {
+            isExecutive: dto.isExecutive,
+          }),
         },
       });
 
@@ -450,6 +482,15 @@ export class UsersService {
     });
 
     return this.findDetailForAdmin(id);
+  }
+
+  // 임원 전체 해제 (관리자 전용, SCRUM-342) — 풀린 인원수를 돌려준다.
+  async clearExecutives(): Promise<{ count: number }> {
+    const result = await this.prisma.user.updateMany({
+      where: { isExecutive: true },
+      data: { isExecutive: false },
+    });
+    return { count: result.count };
   }
 
   // 회원 삭제 (관리자 전용) — 본인 탈퇴와 같은 처리(withdrawOps). 이후 프로필 파기(30일)·

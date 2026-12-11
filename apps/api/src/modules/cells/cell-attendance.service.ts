@@ -7,6 +7,7 @@ import {
 import type { CellAttendanceResponse, CellRole } from '@onnuri/shared';
 
 import type { Prisma } from '../../../generated/prisma';
+import { can } from '../../common/utils/permissions';
 import { PrismaService } from '../prisma/prisma.service';
 import { SaveCellAttendanceDto } from './dto/save-cell-attendance.dto';
 
@@ -217,6 +218,7 @@ export class CellAttendanceService {
       where: { id: requesterId },
       select: {
         isAdmin: true,
+        isExecutive: true,
         cellMemberships: {
           where: {
             cellId,
@@ -228,9 +230,10 @@ export class CellAttendanceService {
       },
     });
     const isCellLeader = (requester?.cellMemberships.length ?? 0) > 0;
-    if (!requester || (!requester.isAdmin && !isCellLeader)) {
+    // 임원은 모든 셀의 출석을 보고 고칠 수 있다 (SCRUM-342).
+    if (!requester || (!can(requester, 'manageAttendance') && !isCellLeader)) {
       throw new ForbiddenException(
-        '셀장 또는 관리자만 출석을 관리할 수 있습니다.',
+        '셀장·임원·관리자만 출석을 관리할 수 있습니다.',
       );
     }
   }

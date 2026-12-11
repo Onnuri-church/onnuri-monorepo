@@ -5,6 +5,7 @@ import {useNavigation, useRoute, type RouteProp} from "@react-navigation/native"
 import type {NativeStackNavigationProp} from "@react-navigation/native-stack";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {DateField, toDateString} from "../../shared/components/composed/DateField";
+import {DateTimeField, formatDateTime} from "../../shared/components/composed/DateTimeField";
 import {Field} from "../../shared/components/base/Field";
 import {TextAreaField} from "../../shared/components/base/TextAreaField";
 import {TextField} from "../../shared/components/base/TextField";
@@ -18,6 +19,19 @@ import {useSubmitLock} from "../../shared/hooks/useSubmitLock";
 import type {RootStackParamList} from "../../shared/types/navigation";
 import {createQtShare, fetchQtDetails, updateQtShare} from "./api";
 import { KeyboardAvoidingContainer } from "../../shared/components/base/KeyboardAvoidingContainer";
+import { useMe } from "../profile/useMe";
+import { canStaff } from "../../shared/utils/staff";
+
+// 오늘의 묵상을 켰을 때 빈 내용 칸에 채워 주는 틀 (SCRUM-336) — 목사님이 카톡방에 올리던 순서 그대로다.
+const DEVOTION_TEMPLATE = "은혜받은 말씀\n\n\n은혜 받은 내용\n\n\n기도\n";
+
+// 업로드 예약의 기본값 (SCRUM-341) — 내일 오전 6시. 전날 밤에 써 두고 아침에 올라가게 하는 쓰임이 대부분이다.
+function defaultPublishDate(): Date {
+    const date = new Date()
+    date.setDate(date.getDate() + 1)
+    date.setHours(6, 0, 0, 0)
+    return date
+}
 
 export function QtBoardWriteScreen () {
     const {t} = useTranslation()
@@ -35,6 +49,35 @@ export function QtBoardWriteScreen () {
     const [bodyPhotoUris, setBodyPhotoUris] = useState<string[]>([])
     // 익명으로 쓰기 — 일반 회원에겐 "익명", 관리자·작성자 본인에겐 "익명(실명)"으로 보인다 (기도제목과 같은 규칙).
     const [anonymous, setAnonymous] = useState(false)
+    // 오늘의 묵상(공식 묵상)으로 올리기 — 관리자와 임원에게만 스위치가 보인다 (SCRUM-336·342). 권한은 서버가 다시 본다.
+    const isAdmin = canStaff(useMe(), "postDevotion")
+    const [official, setOfficial] = useState(false)
+    const handleOfficialChange = (next: boolean) => {
+        setOfficial(next)
+        if (!next) {
+            setScheduled(false)
+            return
+        }
+        // 공식 묵상은 익명으로 올리지 않는다. 내용이 비어 있을 때만 틀을 채운다 — 쓰던 글은 건드리지 않는다.
+        setAnonymous(false)
+        if (content.trim() === "") setContent(DEVOTION_TEMPLATE)
+    }
+
+    // 업로드 예약 (SCRUM-341) — 오늘의 묵상에만 쓴다. 켜면 그 시각에 공개되고 알림이 간다.
+    const [scheduled, setScheduled] = useState(false)
+    const [publishDate, setPublishDate] = useState(defaultPublishDate)
+    // 이미 공개된 글을 고칠 때는 예약 줄을 숨긴다 — 공개된 글은 다시 예약할 수 없다 (서버가 400).
+    const [alreadyPublic, setAlreadyPublic] = useState(false)
+    // 예약 시각을 고르면 글의 날짜도 그날로 맞춘다 — 내일 아침 묵상을 오늘 밤에 쓸 때 날짜를 따로 안 고쳐도 되게.
+    const applyPublishDate = (next: Date) => {
+        setPublishDate(next)
+        setSelectDate(toDateString(next))
+    }
+    const handleScheduledChange = (next: boolean) => {
+        setScheduled(next)
+        if (next) setSelectDate(toDateString(publishDate))
+    }
+    const willSchedule = official && scheduled && !alreadyPublic
 
     // 상세 화면과 같은 캐시 키라, 상세에서 들어오면 이미 받아둔 글로 바로 채워진다.
     const {data: editingPost} = useQuery({
@@ -55,6 +98,13 @@ export function QtBoardWriteScreen () {
         setBackgroundPhotoUri(editingPost.coverImageUrl)
         setBodyPhotoUris(editingPost.imageUrls)
         setAnonymous(editingPost.isAnonymous)
+        setOfficial(editingPost.isOfficial === true)
+        if (editingPost.publishAt) {
+            setScheduled(true)
+            setPublishDate(new Date(editingPost.publishAt))
+        } else {
+            setAlreadyPublic(true)
+        }
         setPrefilled(true)
     }, [editingPost])
 
@@ -64,7 +114,7 @@ export function QtBoardWriteScreen () {
 
     // 쓰던 내용이 있는 채로 뒤로가기를 누르면 확인을 받는다. 등록에 성공해 화면이 닫힐 때는 막지 않는다(locked).
     const dirty = useFormDirty(
-        {selectDate, verse, title, content, backgroundPhotoUri, bodyPhotoUris, anonymous},
+        {selectDate, verse, title, content, backgroundPhotoUri, bodyPhotoUris, anonymous, official, scheduled, publishAt: publishDate.getTime()},
         editingId === undefined || prefilled,
     )
     const discardDialog = useDiscardGuard({dirty, submitting: locked, mode: editingId ? "edit" : "write"})
@@ -86,6 +136,12 @@ export function QtBoardWriteScreen () {
                 coverImageUrl,
                 imageUrls,
                 isAnonymous: anonymous,
+                // 관리자만 보낸다 — 일반 회원이 보내면 서버가 403으로 막는다.
+                ...(isAdmin && {isOfficial: official}),
+                // 예약을 켰으면 그 시각, 껐으면 null(= 예약을 풀고 바로 공개). 이미 공개된 글은 보내지 않는다.
+                ...(isAdmin && official && !alreadyPublic && {
+                    publishAt: scheduled ? publishDate.toISOString() : null,
+                }),
             }
             return editingId ? updateQtShare(editingId, body) : createQtShare(body)
         },
@@ -112,7 +168,13 @@ export function QtBoardWriteScreen () {
     const canSubmit = selectDate !== null && title.trim().length > 0 && content.trim().length > 0
 
     const handleSubmitPress = () => {
-        if (selectDate === null || !acquire()) return
+        if (selectDate === null) return
+        // 쓰는 사이에 예약 시각이 지나갔을 수 있다 — 서버에 보내기 전에 알려 준다.
+        if (willSchedule && publishDate.getTime() <= Date.now()) {
+            Alert.alert(t("예약 시각을 다시 골라주세요"), t("예약 시각은 지금보다 뒤여야 해요."))
+            return
+        }
+        if (!acquire()) return
         submit(selectDate)
     }
 
@@ -127,10 +189,20 @@ export function QtBoardWriteScreen () {
                     contentContainerClassName="justify-start pt-8 pb-20 px-5 gap-8"
                     keyboardShouldPersistTaps="handled"
                 >
-                    <View className="flex-row items-center justify-between">
-                        <Text className="text-body-main text-text-normal">{t("익명으로 작성")}</Text>
-                        <Toggle value={anonymous} onValueChange={setAnonymous}/>
-                    </View>
+                    {isAdmin && (
+                        <View className="flex-row items-center justify-between">
+                            <Text className="text-body-main text-text-normal">{t("오늘의 묵상으로 올리기")}</Text>
+                            <Toggle value={official} onValueChange={handleOfficialChange}/>
+                        </View>
+                    )}
+
+                    {/* 오늘의 묵상은 익명으로 올리지 않는다 — 켜져 있으면 익명 줄을 숨긴다. */}
+                    {!official && (
+                        <View className="flex-row items-center justify-between">
+                            <Text className="text-body-main text-text-normal">{t("익명으로 작성")}</Text>
+                            <Toggle value={anonymous} onValueChange={setAnonymous}/>
+                        </View>
+                    )}
 
                     <DateField label={t("날짜")} placeholder={t("날짜를 입력해주세요")} value={selectDate} onChange={setSelectDate}/>
 
@@ -153,9 +225,27 @@ export function QtBoardWriteScreen () {
                         onChangeText={setContent}
                     />
 
+                    {/* 업로드 예약 (SCRUM-341) — 오늘의 묵상을 켰을 때만 맨 아래에 보인다. */}
+                    {official && !alreadyPublic && (
+                        <View className="gap-4">
+                            <View className="flex-row items-center justify-between">
+                                <Text className="text-body-main text-text-normal">{t("업로드 예약")}</Text>
+                                <Toggle value={scheduled} onValueChange={handleScheduledChange}/>
+                            </View>
+                            {scheduled && (
+                                <DateTimeField
+                                    label={t("공개할 날짜와 시간")}
+                                    value={publishDate}
+                                    onChange={applyPublishDate}
+                                    minimumDate={new Date()}
+                                />
+                            )}
+                        </View>
+                    )}
+
                     <View className="mt-16">
                         {/* 등록 중에도 막는다 — 사진 업로드까지 끝나야 응답이 와서 두 번 눌리기 쉽다. */}
-                        <Button label={editingId ? t("저장하기") : t("등록하기")} onPress={handleSubmitPress} disabled={!canSubmit} loading={isPending || locked}/>
+                        <Button label={willSchedule ? t("{{when}}에 올리기", {when: formatDateTime(publishDate)}) : editingId ? t("저장하기") : t("등록하기")} onPress={handleSubmitPress} disabled={!canSubmit} loading={isPending || locked}/>
                     </View>
                 </ScrollView>
             </KeyboardAvoidingContainer>

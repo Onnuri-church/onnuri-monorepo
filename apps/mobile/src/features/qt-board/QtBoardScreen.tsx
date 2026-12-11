@@ -25,6 +25,7 @@ import { ensureNotSuspended } from "../profile/ensureNotSuspended";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePullToRefresh } from "../../shared/hooks/usePullToRefresh";
 import { ThemedRefreshControl } from "../../shared/components/base/ThemedRefreshControl";
+import { showLoginRequired } from "../../shared/utils/loginRequired";
 
 export function QtBoardScreen() {
   const insets = useSafeAreaInsets();
@@ -32,8 +33,10 @@ export function QtBoardScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, "QtBoard">>();
 
-  // 전체 | 내 글 — 마이페이지의 큐티나눔 통계에서 들어오면 처음부터 "내 글"이다.
-  const [mine, setMine] = useState(route.params?.mine === true);
+  // 전체 | 묵상 | 내 글 — 마이페이지의 큐티나눔 통계에서 들어오면 처음부터 "내 글",
+  // 홈의 "오늘의 묵상"에서 들어오면 처음부터 "묵상"이다 (SCRUM-336).
+  const [official, setOfficial] = useState(route.params?.official === true);
+  const [mine, setMine] = useState(!official && route.params?.mine === true);
   // 연·월은 처음에 정하지 않고 보낸다 — 글이 있는 가장 최근 달을 서버가 골라 주고,
   // 그 값을 응답(selectedYear/Month)으로 받아 버튼에 표시한다.
   const [pick, setPick] = useState<{ year: number; month: number }>();
@@ -45,8 +48,16 @@ export function QtBoardScreen() {
   }));
 
   const { data, isPending, isError, refetch } = useQuery({
-    queryKey: ["qt-shares", mine, pick?.year, pick?.month],
-    queryFn: () => fetchQtShares({ mine, year: pick?.year, month: pick?.month }),
+    // "전체"의 키는 그대로 둔다 — 홈이 미리 받아 두는 키(prefetchQtBoard)와 같아야 한다.
+    queryKey: official
+      ? ["qt-shares", "official", pick?.year, pick?.month]
+      : ["qt-shares", mine, pick?.year, pick?.month],
+    queryFn: () =>
+      fetchQtShares(
+        official
+          ? { official: true, year: pick?.year, month: pick?.month }
+          : { mine, year: pick?.year, month: pick?.month },
+      ),
     // 필터를 바꾸는 동안 이전 응답을 유지한다 — 안 그러면 필터 줄까지 스켈레톤으로 사라진다.
     placeholderData: keepPreviousData,
   });
@@ -54,13 +65,18 @@ export function QtBoardScreen() {
 
   // 범위를 바꾸면 연·월 선택을 비운다 — 전체에서 보던 달에 내 글이 없어 빈 화면부터 보게
   // 되는 걸 막고, 서버가 그 범위의 최근 달을 다시 골라 준다.
-  const handleScopePress = (nextMine: boolean) => {
-    if (nextMine === mine) return;
-    if (nextMine && useAuthStore.getState().session.status !== "authenticated") {
-      Alert.alert(t("로그인이 필요해요"), t("내 글은 로그인 후 볼 수 있어요."));
+  const handleScopePress = (next: "all" | "official" | "mine") => {
+    const current = official ? "official" : mine ? "mine" : "all";
+    if (next === current) return;
+    // 비로그인 방문자는 오늘의 묵상만 본다 — 성도들의 나눔과 내 글은 로그인이 필요하다 (SCRUM-336).
+    if (next !== "official" && useAuthStore.getState().session.status !== "authenticated") {
+      showLoginRequired(
+        next === "mine" ? t("내 글은 로그인 후 볼 수 있어요.") : t("큐티나눔은 로그인 후 볼 수 있어요."),
+      );
       return;
     }
-    setMine(nextMine);
+    setOfficial(next === "official");
+    setMine(next === "mine");
     setPick(undefined);
   };
 
@@ -105,6 +121,10 @@ export function QtBoardScreen() {
   };
 
   const handleFavoritePress = (id: string, likedByMe: boolean) => {
+    if (useAuthStore.getState().session.status !== "authenticated") {
+      showLoginRequired(t("좋아요는 로그인 후 누를 수 있어요."));
+      return;
+    }
     toggleLike({ postId: id, likedByMe });
   };
 
@@ -163,8 +183,9 @@ export function QtBoardScreen() {
           />
         </View>
         <View className="flex-row items-center gap-2">
-          <FilterChip label={t("전체")} selected={!mine} onPress={() => handleScopePress(false)} />
-          <FilterChip label={t("내 글")} selected={mine} onPress={() => handleScopePress(true)} />
+          <FilterChip label={t("전체")} selected={!mine && !official} onPress={() => handleScopePress("all")} />
+          <FilterChip label={t("묵상")} selected={official} onPress={() => handleScopePress("official")} />
+          <FilterChip label={t("내 글")} selected={mine} onPress={() => handleScopePress("mine")} />
         </View>
       </View>
       <ScrollView
@@ -175,7 +196,11 @@ export function QtBoardScreen() {
       >
         {items.length === 0 && (
           <Text className="mt-16 text-center text-body-medium text-text-alternative">
-            {mine ? t("이 달에 작성한 큐티가 없어요") : t("이 달에는 작성된 큐티가 없어요")}
+            {official
+              ? t("이 달에는 올라온 묵상이 없어요")
+              : mine
+                ? t("이 달에 작성한 큐티가 없어요")
+                : t("이 달에는 작성된 큐티가 없어요")}
           </Text>
         )}
         {items.map((item) => (
@@ -190,6 +215,7 @@ export function QtBoardScreen() {
               description: item.description,
               favorite: item.likeCount,
               favorited: item.likedByMe,
+              scheduledLabel: item.scheduledLabel,
             }}
             onPress={() => handleCardPress(item.id)}
             onFavoritePress={() => handleFavoritePress(item.id, item.likedByMe)}

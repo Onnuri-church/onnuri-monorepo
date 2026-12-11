@@ -1,5 +1,6 @@
 import {
   ArrayUnique,
+  IsBoolean,
   IsArray,
   IsIn,
   IsNotEmpty,
@@ -58,4 +59,9 @@ export class UpdateAdminMemberDto {
   @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsIn(['PART_1', 'PART_2'])
   partOverride?: 'PART_1' | 'PART_2' | null;
+
+  // 임원 지정·해제 (SCRUM-342) — 관리자만 보낼 수 있다 (서비스가 본다).
+  @IsOptional()
+  @IsBoolean()
+  isExecutive?: boolean;
 }

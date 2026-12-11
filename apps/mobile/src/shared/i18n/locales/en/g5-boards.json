@@ -146,5 +146,17 @@
   "목록을 불러오지 못했어요. 잠시 후 다시 시도해주세요.": "Couldn't load the list. Please try again later.",
   "아직 이모지를 누른 사람이 없어요.": "No reactions yet.",
   "나": "Me",
-  "누가 눌렀는지는 로그인 후 볼 수 있어요.": "Sign in to see who reacted."
+  "누가 눌렀는지는 로그인 후 볼 수 있어요.": "Sign in to see who reacted.",
+  "오늘의 묵상": "Today's devotion",
+  "전체보기": "Read more",
+  "묵상": "Devotion",
+  "이 달에는 올라온 묵상이 없어요": "No devotions this month",
+  "큐티나눔은 로그인 후 볼 수 있어요.": "You can view QT sharing after logging in.",
+  "좋아요는 로그인 후 누를 수 있어요.": "You can like posts after logging in.",
+  "오늘의 묵상으로 올리기": "Post as today's devotion",
+  "업로드 예약": "Schedule upload",
+  "공개할 날짜와 시간": "Publish date and time",
+  "{{when}}에 올리기": "Post at {{when}}",
+  "예약 시각을 다시 골라주세요": "Pick the time again",
+  "예약 시각은 지금보다 뒤여야 해요.": "The scheduled time must be in the future."
 }

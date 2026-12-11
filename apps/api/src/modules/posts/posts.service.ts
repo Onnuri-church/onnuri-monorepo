@@ -2,9 +2,11 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import type {
   CellNewsDetail,
   CellNewsListItem,
@@ -21,10 +23,16 @@ import type {
 } from '@onnuri/shared';
 
 import type { BoardType } from '../../../generated/prisma';
-import { toDateLabel, toDayLabel, toKstDate } from '../../common/utils/date';
+import {
+  toDateLabel,
+  toDayLabel,
+  toKstDate,
+  toKstDateTimeLabel,
+} from '../../common/utils/date';
 import { CellAccessService } from '../cells/cell-access.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { assertSensitiveConsent } from '../../common/utils/consent';
+import { can } from '../../common/utils/permissions';
 import {
   visibleGroupWhere,
   visibleAuthorWhere,
@@ -133,6 +141,41 @@ function qtAuthorName(
 }
 const HOME_TEAM_ACTIVITY_COUNT = 5;
 
+// 업로드 예약 (SCRUM-341) — 예약은 최대 60일 뒤까지. 실수로 연도를 잘못 고른 글이 영영 숨어 있지 않게.
+const MAX_SCHEDULE_AHEAD_MS = 60 * 24 * 60 * 60 * 1000;
+
+// 아직 공개 전인 예약 글을 가리는 조건. "NOT (publishAt > 지금)"으로 쓰면 안 된다 — publishAt이
+// NULL인 글(대부분)은 SQL에서 비교 결과가 NULL이라 NOT을 붙여도 참이 되지 않아 전부 사라진다.
+// 그래서 통과하는 경우를 하나씩 적는다. QtShare 행이 없는 옛 글도 통과시킨다.
+function notScheduledWhere(now: Date) {
+  return {
+    OR: [
+      { qtShare: { is: null } },
+      { qtShare: { publishAt: null } },
+      { qtShare: { publishAt: { lte: now } } },
+    ],
+  };
+}
+
+/** 예약 공개 전이면 "12월 11일 오전 6:00 공개 예정", 아니면 null. */
+export function toScheduledLabel(
+  publishAt: Date | null | undefined,
+  now: Date,
+): string | null {
+  if (!publishAt || publishAt <= now) return null;
+  return `${toKstDateTimeLabel(publishAt)} 공개 예정`;
+}
+
+// 홈 "오늘의 묵상" 카드에 싣는 본문 앞부분 (SCRUM-336). 카드는 3줄만 보여 주므로 넉넉히 자른다.
+// 줄바꿈·연속 공백은 한 칸으로 줄인다 — 빈 줄이 많은 글도 카드에서 글이 이어져 보이게.
+const DEVOTION_EXCERPT_LENGTH = 160;
+export function toDevotionExcerpt(content: string): string {
+  const flat = content.replace(/\s+/g, ' ').trim();
+  return flat.length <= DEVOTION_EXCERPT_LENGTH
+    ? flat
+    : `${flat.slice(0, DEVOTION_EXCERPT_LENGTH)}…`;
+}
+
 // 목록 카드의 본문 미리보기. 카드가 한 줄만 보여주므로 줄바꿈 이후는 버린다.
 function toDescription(content: string): string {
   return content.split('\n')[0];
@@ -168,6 +211,8 @@ function toPostComment(
 
 @Injectable()
 export class PostsService {
+  private readonly logger = new Logger(PostsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
@@ -179,7 +224,7 @@ export class PostsService {
   async findHomePosts(userId?: string): Promise<HomePostsResponse> {
     // 큐티나눔은 회원 전용 — 게스트(토큰 없음)에게는 목록을 비운다.
     const admin = userId ? await this.isAdminUser(userId) : false;
-    const [qtShares, teamActivities] = await Promise.all([
+    const [qtShares, teamActivities, devotion] = await Promise.all([
       !userId
         ? undefined
         : this.prisma.post.findMany({
@@ -187,6 +232,8 @@ export class PostsService {
               board: 'QT_SHARE',
               deletedAt: null,
               author: visibleAuthorWhere(),
+              // 오늘의 묵상은 홈 맨 위 카드로 따로 보여서 이 목록에서는 뺀다 (SCRUM-336).
+              qtShare: { isOfficial: false },
             },
             select: {
               id: true,
@@ -223,9 +270,39 @@ export class PostsService {
         orderBy: [{ createdAt: 'desc' }],
         take: HOME_TEAM_ACTIVITY_COUNT,
       }),
+      // 오늘의 묵상 — 가장 최근 공식 묵상 1건. 비로그인 방문자에게도 준다 (SCRUM-336).
+      // 예약 공개 전인 글은 관리자에게도 홈 카드로는 보여주지 않는다 (SCRUM-341).
+      this.prisma.post.findFirst({
+        where: {
+          board: 'QT_SHARE',
+          deletedAt: null,
+          author: visibleAuthorWhere(),
+          qtShare: { isOfficial: true },
+          ...notScheduledWhere(new Date()),
+        },
+        select: {
+          id: true,
+          title: true,
+          content: true,
+          eventDate: true,
+          author: { select: { name: true } },
+          qtShare: { select: { passage: true } },
+        },
+        orderBy: [{ eventDate: 'desc' }, { createdAt: 'desc' }],
+      }),
     ]);
 
     return {
+      devotion: devotion
+        ? {
+            id: devotion.id,
+            authorName: devotion.author.name,
+            dateLabel: devotion.eventDate ? toDayLabel(devotion.eventDate) : '',
+            passage: devotion.qtShare?.passage ?? null,
+            title: devotion.title ?? '',
+            excerpt: toDevotionExcerpt(devotion.content),
+          }
+        : null,
       qtShares: (qtShares ?? []).map((post) => ({
         id: post.id,
         authorName: qtAuthorName(
@@ -255,19 +332,38 @@ export class PostsService {
   // 올해까지 내려준다 (해가 바뀌면 앱 수정 없이 자동으로 늘어난다).
   async findQtShares(
     userId: string | undefined,
-    query: { year?: number; month?: number; mine?: boolean },
+    query: {
+      year?: number;
+      month?: number;
+      mine?: boolean;
+      official?: boolean;
+    },
   ): Promise<QtShareListResponse> {
     if (query.mine && !userId) {
       throw new UnauthorizedException('내 글은 로그인 후 볼 수 있어요.');
     }
+    // 비로그인 방문자는 오늘의 묵상만 본다 — 성도들의 나눔은 회원 전용이다 (SCRUM-336).
+    if (!userId && !query.official) {
+      throw new UnauthorizedException('큐티나눔은 로그인 후 볼 수 있어요.');
+    }
+    const now = new Date();
+    const admin = userId ? await this.isAdminUser(userId) : false;
+    // 예약 공개 전인 글은 묵상을 올릴 수 있는 사람(관리자·임원)과 작성자 본인에게만 보인다 (SCRUM-341·342).
+    const devotionStaff = userId ? await this.canPostDevotion(userId) : false;
+    const officialOnly = {
+      ...(query.official && { qtShare: { isOfficial: true } }),
+      ...(!devotionStaff && {
+        OR: [notScheduledWhere(now), ...(userId ? [{ authorId: userId }] : [])],
+      }),
+    };
     const scope = {
       board: 'QT_SHARE' as const,
       deletedAt: null,
       eventDate: { not: null },
       author: visibleAuthorWhere(),
       ...(query.mine && { authorId: userId }),
+      ...officialOnly,
     };
-    const admin = userId ? await this.isAdminUser(userId) : false;
 
     // 연도 선택지의 시작점은 "전체" 기준 첫 글 — 전체/내 글을 오가도 선택지가 흔들리지 않게.
     const hasPick = query.year !== undefined && query.month !== undefined;
@@ -278,6 +374,7 @@ export class PostsService {
           deletedAt: null,
           eventDate: { not: null },
           author: visibleAuthorWhere(),
+          ...officialOnly,
         },
         orderBy: { eventDate: 'asc' },
         select: { eventDate: true },
@@ -326,7 +423,9 @@ export class PostsService {
         eventDate: true,
         authorId: true,
         author: { select: { name: true, avatarUrl: true, withdrawnAt: true } },
-        qtShare: { select: { isAnonymous: true } },
+        qtShare: {
+          select: { isAnonymous: true, isOfficial: true, publishAt: true },
+        },
         _count: { select: { likes: true } },
         // 내 좋아요만 한 건 집어온다 — 행이 있으면 내가 누른 것 (전체를 받아서 세지 않는다).
         likes: { where: myLikeFilter(userId), select: { id: true } },
@@ -350,6 +449,8 @@ export class PostsService {
       description: post.content,
       likeCount: post._count.likes,
       likedByMe: post.likes.length > 0,
+      isOfficial: post.qtShare?.isOfficial === true,
+      scheduledLabel: toScheduledLabel(post.qtShare?.publishAt, now),
     }));
 
     return { years, selectedYear: year, selectedMonth: month, items };
@@ -372,7 +473,14 @@ export class PostsService {
         createdAt: true,
         authorId: true,
         author: { select: { name: true, avatarUrl: true, withdrawnAt: true } },
-        qtShare: { select: { passage: true, isAnonymous: true } },
+        qtShare: {
+          select: {
+            passage: true,
+            isAnonymous: true,
+            isOfficial: true,
+            publishAt: true,
+          },
+        },
         // 본문사진. 배경사진(coverImageUrl)과 달리 Image 테이블에 쌓이고 순서가 있다.
         images: {
           where: { kind: 'POST_CONTENT' },
@@ -385,7 +493,19 @@ export class PostsService {
       },
     });
     if (!post) throw new NotFoundException('게시글을 찾을 수 없습니다.');
+    const isOfficial = post.qtShare?.isOfficial === true;
+    // 비로그인 방문자는 오늘의 묵상만 읽는다 (SCRUM-336).
+    if (!userId && !isOfficial) {
+      throw new UnauthorizedException('큐티나눔은 로그인 후 볼 수 있어요.');
+    }
     const isAdmin = userId ? await this.isAdminUser(userId) : false;
+    // 예약 공개 전인 글은 관리자와 작성자에게만 있다 — 나머지에게는 없는 글이다 (SCRUM-341).
+    const now = new Date();
+    const scheduledLabel = toScheduledLabel(post.qtShare?.publishAt, now);
+    const devotionStaff = userId ? await this.canPostDevotion(userId) : false;
+    if (scheduledLabel !== null && !devotionStaff && post.authorId !== userId) {
+      throw new NotFoundException('게시글을 찾을 수 없습니다.');
+    }
 
     const isAnonymous = post.qtShare?.isAnonymous === true;
     const canSeeRealName = canRevealAnonymous(
@@ -399,6 +519,12 @@ export class PostsService {
       // 익명 글은 프로필 사진도 숨긴다 — 이름보다 식별력이 세다 (관리자에게도 숨김, 기도제목과 같음).
       authorAvatarUrl: isAnonymous ? null : post.author.avatarUrl,
       isAnonymous,
+      isOfficial,
+      publishAt:
+        scheduledLabel !== null
+          ? (post.qtShare?.publishAt?.toISOString() ?? null)
+          : null,
+      scheduledLabel,
       dateLabel: post.eventDate ? toDayLabel(post.eventDate) : '',
       // 수정 화면 프리필용 원본 날짜 (YYYY-MM-DD)
       eventDate: post.eventDate ? toDateValue(post.eventDate) : null,
@@ -431,6 +557,12 @@ export class PostsService {
     dto: CreateQtShareDto,
   ): Promise<QtShareDetail> {
     await assertSensitiveConsent(this.prisma, userId);
+    const isOfficial = dto.isOfficial === true;
+    if (isOfficial) await this.assertCanPostOfficial(userId);
+    // 업로드 예약 (SCRUM-341) — 예약한 글은 지금 알리지 않고, 공개 시각에 1분 주기 작업이 알린다.
+    const publishAt = dto.publishAt
+      ? this.parsePublishAt(dto.publishAt, isOfficial, new Date())
+      : null;
     const post = await this.prisma.post.create({
       data: {
         board: 'QT_SHARE',
@@ -442,7 +574,10 @@ export class PostsService {
         qtShare: {
           create: {
             passage: dto.passage,
-            isAnonymous: dto.isAnonymous === true,
+            // 오늘의 묵상은 누가 썼는지가 곧 내용이라 익명으로 올리지 않는다.
+            isAnonymous: !isOfficial && dto.isAnonymous === true,
+            isOfficial,
+            publishAt,
           },
         },
         images: { create: toImageRows(dto.imageUrls, userId) },
@@ -450,23 +585,94 @@ export class PostsService {
       select: { id: true },
     });
 
-    // 전 회원 알림 — 작성자 본인·탈퇴자 제외 (공지와 같은 규칙). 토글(큐티나눔 새글)을
-    // 끈 사람은 notifications.service가 푸시만 건너뛰고 알림센터에는 남긴다.
+    if (publishAt === null) {
+      await this.notifyNewQtShare(post.id, userId, dto.title, isOfficial);
+    }
+
+    return this.findQtShare(post.id, userId);
+  }
+
+  // 전 회원 알림 — 작성자 본인·탈퇴자 제외 (공지와 같은 규칙). 토글(큐티나눔 새글)을
+  // 끈 사람은 notifications.service가 푸시만 건너뛰고 알림센터에는 남긴다.
+  private async notifyNewQtShare(
+    postId: string,
+    authorId: string,
+    title: string,
+    isOfficial: boolean,
+  ): Promise<void> {
     const users = await this.prisma.user.findMany({
-      where: { id: { not: userId }, withdrawnAt: null },
+      where: { id: { not: authorId }, withdrawnAt: null },
       select: { id: true },
     });
     await this.notifications.notify(
       users.map((user) => user.id),
       {
         type: 'QT_NEW',
-        title: '큐티나눔',
-        body: `새 큐티나눔이 올라왔어요: ${dto.title}`, // 제목만 — 작성자 이름은 싣지 않아 익명 글도 안전하다
-        linkUrl: `qt/${post.id}`,
+        title: isOfficial ? '오늘의 묵상' : '큐티나눔',
+        body: isOfficial
+          ? `오늘의 묵상이 올라왔어요: ${title}`
+          : `새 큐티나눔이 올라왔어요: ${title}`, // 제목만 — 작성자 이름은 싣지 않아 익명 글도 안전하다
+        linkUrl: `qt/${postId}`,
       },
     );
+  }
 
-    return this.findQtShare(post.id, userId);
+  // 예약 시각 검사 (SCRUM-341) — 오늘의 묵상에만, 지금보다 뒤로, 60일 안으로.
+  private parsePublishAt(value: string, isOfficial: boolean, now: Date): Date {
+    if (!isOfficial) {
+      throw new BadRequestException('예약은 오늘의 묵상에만 쓸 수 있어요.');
+    }
+    const publishAt = new Date(value);
+    if (publishAt <= now) {
+      throw new BadRequestException('예약 시각은 지금보다 뒤여야 해요.');
+    }
+    if (publishAt.getTime() - now.getTime() > MAX_SCHEDULE_AHEAD_MS) {
+      throw new BadRequestException('예약은 60일 뒤까지만 할 수 있어요.');
+    }
+    return publishAt;
+  }
+
+  // 예약 공개 (SCRUM-341) — 1분마다 공개 시각이 된 글을 찾아 알림을 보낸다. 글은 조회 조건
+  // (publishAt <= 지금)만으로 이미 보이기 시작하므로, 이 작업이 하는 일은 알림뿐이다.
+  // 알림을 보내기 "전에" publishNotifiedAt을 찍어 그 글을 차지한다 — 찍힌 행 수가 1일 때만 보낸다.
+  // 그래서 작업이 겹쳐 돌거나 보내다 실패해도 같은 글에 알림이 두 번 가지 않는다
+  // (설교 알림 반복 사고(SCRUM-329)와 같은 종류의 실수를 막는 자리). 실패한 알림은 다시 보내지 않는다.
+  @Cron(CronExpression.EVERY_MINUTE)
+  async publishScheduledQtShares(now: Date = new Date()): Promise<number> {
+    const due = await this.prisma.qtShare.findMany({
+      where: {
+        publishAt: { lte: now },
+        publishNotifiedAt: null,
+        post: { deletedAt: null },
+      },
+      select: {
+        postId: true,
+        isOfficial: true,
+        post: { select: { title: true, authorId: true } },
+      },
+    });
+    let sent = 0;
+    for (const row of due) {
+      const claimed = await this.prisma.qtShare.updateMany({
+        where: { postId: row.postId, publishNotifiedAt: null },
+        data: { publishNotifiedAt: now },
+      });
+      if (claimed.count !== 1) continue;
+      try {
+        await this.notifyNewQtShare(
+          row.postId,
+          row.post.authorId,
+          row.post.title ?? '',
+          row.isOfficial,
+        );
+        sent += 1;
+      } catch (error) {
+        this.logger.error(
+          `예약 공개 알림 실패 (post ${row.postId}): ${(error as Error).message}`,
+        );
+      }
+    }
+    return sent;
   }
 
   // 큐티나눔 수정. 보낸 항목만 바꾼다 (undefined는 Prisma가 "건드리지 않음"으로 본다).
@@ -476,6 +682,40 @@ export class PostsService {
     dto: UpdateQtShareDto,
   ): Promise<QtShareDetail> {
     await this.assertMyQtShare(id, userId, 'edit');
+    // 오늘의 묵상 여부는 관리자만 바꾼다 — 끄는 것도 포함 (SCRUM-336).
+    if (dto.isOfficial !== undefined) await this.assertCanPostOfficial(userId);
+    // 오늘의 묵상으로 바꾸면 익명을 끈다 (작성과 같은 규칙).
+    const isAnonymous = dto.isOfficial === true ? false : dto.isAnonymous;
+
+    // 업로드 예약 바꾸기 (SCRUM-341). 공개 전인 글만 시각을 바꾸거나 풀 수 있다.
+    const now = new Date();
+    const current = await this.prisma.qtShare.findUnique({
+      where: { postId: id },
+      select: { isOfficial: true, publishAt: true },
+    });
+    const stillScheduled =
+      current?.publishAt != null && current.publishAt > now;
+    const willBeOfficial = dto.isOfficial ?? current?.isOfficial === true;
+    let publishAt: Date | null | undefined; // undefined = 그대로
+    let publishNow = false;
+    if (dto.publishAt !== undefined) {
+      await this.assertCanPostOfficial(userId);
+      if (dto.publishAt === null) {
+        // 예약 풀기 = 지금 올리기. 이미 공개된 글이면 할 일이 없다.
+        if (stillScheduled) {
+          publishAt = null;
+          publishNow = true;
+        }
+      } else {
+        const next = this.parsePublishAt(dto.publishAt, willBeOfficial, now);
+        if (!stillScheduled) {
+          throw new BadRequestException('이미 공개된 글은 예약할 수 없어요.');
+        }
+        publishAt = next;
+      }
+    } else if (stillScheduled && !willBeOfficial) {
+      throw new BadRequestException('예약된 글은 먼저 예약을 풀어 주세요.');
+    }
 
     await this.prisma.post.update({
       where: { id },
@@ -486,17 +726,25 @@ export class PostsService {
         coverImageUrl: dto.coverImageUrl,
         // 큐티 글에는 QtShare 행이 항상 있지만, 없더라도 말씀만 조용히 사라지지 않게 upsert한다.
         qtShare:
-          dto.passage === undefined && dto.isAnonymous === undefined
+          dto.passage === undefined &&
+          isAnonymous === undefined &&
+          dto.isOfficial === undefined &&
+          publishAt === undefined
             ? undefined
             : {
                 upsert: {
                   create: {
                     passage: dto.passage ?? null,
-                    isAnonymous: dto.isAnonymous === true,
+                    isAnonymous: isAnonymous === true,
+                    isOfficial: dto.isOfficial === true,
                   },
                   update: {
                     passage: dto.passage,
-                    isAnonymous: dto.isAnonymous,
+                    isAnonymous,
+                    isOfficial: dto.isOfficial,
+                    publishAt,
+                    // 지금 올리는 글은 여기서 알림을 보내므로 1분 주기 작업이 또 보내지 않게 찍어 둔다.
+                    ...(publishNow && { publishNotifiedAt: now }),
                   },
                 },
               },
@@ -512,7 +760,37 @@ export class PostsService {
       },
     });
 
+    if (publishNow) {
+      const saved = await this.prisma.post.findUnique({
+        where: { id },
+        select: { title: true },
+      });
+      await this.notifyNewQtShare(
+        id,
+        userId,
+        saved?.title ?? '',
+        willBeOfficial,
+      );
+    }
+
     return this.findQtShare(id, userId);
+  }
+
+  // 오늘의 묵상(공식 묵상)은 관리자와 임원만 올리고 바꾼다 (SCRUM-336·342).
+  private async assertCanPostOfficial(userId: string): Promise<void> {
+    if (!(await this.canPostDevotion(userId))) {
+      throw new ForbiddenException(
+        '오늘의 묵상은 관리자·임원만 올릴 수 있어요.',
+      );
+    }
+  }
+
+  private async canPostDevotion(userId: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { isAdmin: true, isExecutive: true },
+    });
+    return can(user, 'postDevotion');
   }
 
   // 삭제는 soft delete — 목록·상세가 deletedAt으로 거른다.

@@ -16,6 +16,7 @@ import {
   useLiftMemberSuspension,
   useSuspendMember,
 } from "./api";
+import { useMe } from "../profile/useMe";
 import { openSuspendPicker } from "./openSuspendPicker";
 import { MemberBadge } from "./components/MemberBadge";
 
@@ -33,6 +34,7 @@ export function AdminMemberDetailScreen() {
   const suspendMember = useSuspendMember();
   const liftSuspension = useLiftMemberSuspension();
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const isAdmin = useMe()?.isAdmin === true;
 
   if (!member) {
     return (
@@ -131,7 +133,7 @@ export function AdminMemberDetailScreen() {
       </View>
 
       {/* 이용 정지·해제 (SCRUM-204) */}
-      {member.badge !== "admin" && (
+      {isAdmin && member.badge !== "admin" && (
         <Pressable
           className="mt-4 h-12 flex-row items-center justify-center gap-2 rounded-5 border border-background-assistive bg-background-normal"
           onPress={handleSuspendPress}
@@ -143,17 +145,19 @@ export function AdminMemberDetailScreen() {
         </Pressable>
       )}
 
-      {/* 회원 삭제 — 시안: 흰 배경 + danger 테두리·글자 */}
-      <Pressable
-        className="mt-4 h-12 flex-row items-center justify-center gap-2 rounded-5 border border-semantic-danger bg-background-normal"
-        onPress={() => setDeleteModalVisible(true)}
-        style={({ pressed }) => (pressed ? { opacity: 0.6 } : null)}
-      >
-        <Icon name="trash-can" size={18} color={colors.semantic.danger} />
-        <Text className="text-body-regular" style={{ color: themeColors.semantic.danger }}>
-          {t("회원 삭제")}
-        </Text>
-      </Pressable>
+      {/* 회원 삭제 — 시안: 흰 배경 + danger 테두리·글자. 이용 정지와 삭제는 관리자만 (SCRUM-342). */}
+      {isAdmin && (
+        <Pressable
+          className="mt-4 h-12 flex-row items-center justify-center gap-2 rounded-5 border border-semantic-danger bg-background-normal"
+          onPress={() => setDeleteModalVisible(true)}
+          style={({ pressed }) => (pressed ? { opacity: 0.6 } : null)}
+        >
+          <Icon name="trash-can" size={18} color={colors.semantic.danger} />
+          <Text className="text-body-regular" style={{ color: themeColors.semantic.danger }}>
+            {t("회원 삭제")}
+          </Text>
+        </Pressable>
+      )}
 
       {/* 삭제 확인 모달 — 문구는 2026-09-09 확정: 기명 보존 정책과 어긋나던 시안 문구를 대체한다. */}
       <Modal transparent visible={deleteModalVisible} animationType="fade">
