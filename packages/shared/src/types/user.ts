@@ -50,6 +50,8 @@ export interface UpdateConsentRequest {
  * 마이페이지가 이름·소속·등급(isAdmin+역할) 표시에 쓴다. soft delete된 셀/팀 소속은 null로 내려온다.
  */
 export interface MeResponse extends User {
+  /** 임원 (SCRUM-342) — 묵상·공지·소그룹·회원 관리·셀 출석을 할 수 있다. 이전 서버 응답에는 없을 수 있다 */
+  isExecutive?: boolean;
   /** 청년부 1부·2부 — 생년월일로 계산(관리자 지정값 우선). 20살 미만·생년월일 미입력이면 null */
   part: YouthPart | null;
   /** "1부"/"2부" */
@@ -96,6 +98,9 @@ export interface AdminMemberSummary {
   /** 소속 팀 이름 — 여러 팀이면 쉼표로 이어 붙인다 */
   teamName: string | null;
   badge: AdminMemberBadge | null;
+  /** 등급 필터용 (SCRUM-342) — 이전 서버 응답에는 없을 수 있다 */
+  isAdmin?: boolean;
+  isExecutive?: boolean;
 }
 
 /**
@@ -123,6 +128,8 @@ export interface AdminMemberDetail {
   partLabel: string | null;
   /** 관리자가 직접 지정한 값 — null이면 자동 계산 (편집 프리필용 원본) */
   partOverride: YouthPart | null;
+  /** 임원인지 (SCRUM-342) — 편집 화면의 스위치 프리필용. 이전 서버 응답에는 없을 수 있다 */
+  isExecutive?: boolean;
   cell: { id: string; name: string } | null;
   /** 첫 번째 소속 팀 — 여러 팀이면 `teams`를 쓴다 */
   team: { id: string; name: string } | null;
@@ -203,6 +210,8 @@ export interface UpdateAdminMemberRequest {
   role?: AdminMemberRole;
   /** 청년부 1부·2부 직접 지정 — 생략 = 유지, null = 자동 계산으로 되돌림 */
   partOverride?: YouthPart | null;
+  /** 임원 지정·해제 (SCRUM-342) — 관리자만 보낼 수 있다 */
+  isExecutive?: boolean;
 }
 
 /**

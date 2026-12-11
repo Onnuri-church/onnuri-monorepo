@@ -15,6 +15,8 @@ import type { RootStackParamList } from "../../shared/types/navigation";
 import { useCells } from "../cell/api";
 import { fetchTeams } from "../profile/api";
 import { useAdminMember, useUpdateAdminMember } from "./api";
+import { useMe } from "../profile/useMe";
+import { Toggle } from "../../shared/components/base/Toggle";
 import { KeyboardAvoidingContainer } from "../../shared/components/base/KeyboardAvoidingContainer";
 
 // 회원 편집 (회원 상세 헤더 "편집" — 2026-09-21 시안). 시안은 카드 안 행별 편집(인라인
@@ -46,6 +48,9 @@ export function AdminMemberEditScreen() {
   const [phone, setPhone] = useState(member?.phone ?? "");
   // 청년부 1부·2부 (SCRUM-292) — null이면 생년월일로 자동 계산한다. 특별한 경우에만 직접 고른다.
   const [partOverride, setPartOverride] = useState<YouthPart | null>(member?.partOverride ?? null);
+  // 임원 등급 (SCRUM-342) — 관리자만 지정한다. 소속·권한도 관리자만 바꾼다 (임원은 기본 정보와 1부·2부만).
+  const isAdmin = useMe()?.isAdmin === true;
+  const [executive, setExecutive] = useState(member?.isExecutive === true);
   const [cellName, setCellName] = useState<string | null>(member?.cell?.name ?? NO_MEMBERSHIP);
   // 여러 팀에 소속될 수 있다 — 고른 팀 이름 목록 (빈 배열 = 소속 없음).
   const [teamNames, setTeamNames] = useState<string[]>(
@@ -72,17 +77,22 @@ export function AdminMemberEditScreen() {
         ...(gender !== null && { gender }),
         ...(phone.trim() !== "" && { phone: phone.trim() }),
         partOverride,
-        cellId: (cells ?? []).find((cell) => cell.name === cellName)?.id ?? null,
-        teamIds: teamNames
-          .map((name) => (teams ?? []).find((team) => team.name === name)?.id)
-          .filter((id): id is string => id !== undefined),
-        ...(isTeamLeaderRole &&
-          teamNames.length > 1 && {
-            leaderTeamId: (teams ?? []).find((team) => team.name === (leaderTeamName ?? teamNames[0]))
-              ?.id,
+        // 소속·권한·등급은 관리자만 보낸다 — 임원이 보내면 서버가 403으로 막는다.
+        ...(isAdmin && {
+          isExecutive: executive,
+          cellId: (cells ?? []).find((cell) => cell.name === cellName)?.id ?? null,
+          teamIds: teamNames
+            .map((name) => (teams ?? []).find((team) => team.name === name)?.id)
+            .filter((id): id is string => id !== undefined),
+          ...(isTeamLeaderRole &&
+            teamNames.length > 1 && {
+              leaderTeamId: (teams ?? []).find(
+                (team) => team.name === (leaderTeamName ?? teamNames[0]),
+              )?.id,
+            }),
+          ...(roleLabel !== null && {
+            role: ROLE_OPTIONS.find((option) => option.label === roleLabel)?.value,
           }),
-        ...(roleLabel !== null && {
-          role: ROLE_OPTIONS.find((option) => option.label === roleLabel)?.value,
         }),
       },
       {
@@ -202,6 +212,19 @@ export function AdminMemberEditScreen() {
             onChangeText={setPhone}
           />
 
+          {isAdmin && (
+            <>
+          {/* 임원 지정 (SCRUM-342) — 켜면 묵상·공지·소그룹·회원 관리·셀 출석을 할 수 있다. */}
+          <View className="py-4">
+            <View className="flex-row items-center justify-between">
+              <Text className="text-body-main text-text-normal">{t("임원")}</Text>
+              <Toggle value={executive} onValueChange={setExecutive} />
+            </View>
+            <Text className="mt-2 text-caption-main text-text-alternative">
+              {t("임원은 오늘의 묵상·공지·취향 소그룹·회원 관리·출석부를 쓸 수 있어요.")}
+            </Text>
+          </View>
+
           <SelectField
             label={t("소속 셀")}
             placeholder={t("소속 셀을 선택하세요.")}
@@ -239,6 +262,8 @@ export function AdminMemberEditScreen() {
               value={leaderTeamName && teamNames.includes(leaderTeamName) ? leaderTeamName : teamNames[0]}
               onChange={setLeaderTeamName}
             />
+          )}
+            </>
           )}
 
           {/* 가입일 — 수정 불가 (시안) */}

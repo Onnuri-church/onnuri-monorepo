@@ -21,6 +21,7 @@ import {
   useUpdateAdminAttendance,
 } from "./api";
 import { RadioOption } from "./components/RadioOption";
+import { useMe } from "../profile/useMe";
 import { usePullToRefresh } from "../../shared/hooks/usePullToRefresh";
 import { ThemedRefreshControl } from "../../shared/components/base/ThemedRefreshControl";
 
@@ -50,6 +51,7 @@ function AttendanceMarkPair({ marks }: { marks: [AdminAttendanceMark, AdminAtten
 // 마이페이지 관리자 메뉴 > 출석부 — GET /admin/attendance 실데이터 (셀 출석 관리가 기록한
 // 값을 주차 × 회원 표로 집계). 헤더의 "다운로드"는 RootNavigator 등록부에서 연결한다.
 export function AdminAttendanceScreen() {
+  const isAdmin = useMe()?.isAdmin === true;
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
@@ -193,15 +195,18 @@ export function AdminAttendanceScreen() {
           />
         </View>
 
-        {/* 예배·셀모임이 없는 일요일 지정 — 지정한 날은 아래 표에서 "-"로 보인다 */}
-        <Pressable
-          className="mt-4 flex-row items-center justify-between rounded-2.5 bg-background-alternative px-4 py-3"
-          onPress={() => navigation.navigate("AdminOffDays")}
-          style={({ pressed }) => (pressed ? { opacity: 0.6 } : null)}
-        >
-          <Text className="text-body-main text-primary-normal">{t("모임 없는 날 지정")}</Text>
-          <Icon name="expand-right" size={14} color={colors.icon.normal} />
-        </Pressable>
+        {/* 예배·셀모임이 없는 일요일 지정 — 지정한 날은 아래 표에서 "-"로 보인다.
+            지정은 관리자만 한다 (SCRUM-342) — 임원에게는 출석 보기·수정만 열려 있다. */}
+        {isAdmin && (
+          <Pressable
+            className="mt-4 flex-row items-center justify-between rounded-2.5 bg-background-alternative px-4 py-3"
+            onPress={() => navigation.navigate("AdminOffDays")}
+            style={({ pressed }) => (pressed ? { opacity: 0.6 } : null)}
+          >
+            <Text className="text-body-main text-primary-normal">{t("모임 없는 날 지정")}</Text>
+            <Icon name="expand-right" size={14} color={colors.icon.normal} />
+          </Pressable>
+        )}
 
         {/* 선택한 셀/팀 — 전체 필터에서는 없음 */}
         {filter !== "all" && (
@@ -414,7 +419,8 @@ export function AdminAttendanceScreen() {
               ) : mark === "-" ? (
                 <Pressable
                   className="rounded-2.5 bg-background-muted px-4 py-3"
-                  onPress={handleOffDaysPress}
+                  onPress={isAdmin ? handleOffDaysPress : undefined}
+                  disabled={!isAdmin}
                 >
                   <Text className="text-body-regular text-text-alternative">
                     {field === "worship"

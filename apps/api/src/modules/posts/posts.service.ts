@@ -32,6 +32,7 @@ import {
 import { CellAccessService } from '../cells/cell-access.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { assertSensitiveConsent } from '../../common/utils/consent';
+import { can } from '../../common/utils/permissions';
 import {
   visibleGroupWhere,
   visibleAuthorWhere,
@@ -347,10 +348,11 @@ export class PostsService {
     }
     const now = new Date();
     const admin = userId ? await this.isAdminUser(userId) : false;
-    // 예약 공개 전인 글은 관리자와 작성자 본인에게만 보인다 (SCRUM-341).
+    // 예약 공개 전인 글은 묵상을 올릴 수 있는 사람(관리자·임원)과 작성자 본인에게만 보인다 (SCRUM-341·342).
+    const devotionStaff = userId ? await this.canPostDevotion(userId) : false;
     const officialOnly = {
       ...(query.official && { qtShare: { isOfficial: true } }),
-      ...(!admin && {
+      ...(!devotionStaff && {
         OR: [notScheduledWhere(now), ...(userId ? [{ authorId: userId }] : [])],
       }),
     };
@@ -500,7 +502,8 @@ export class PostsService {
     // 예약 공개 전인 글은 관리자와 작성자에게만 있다 — 나머지에게는 없는 글이다 (SCRUM-341).
     const now = new Date();
     const scheduledLabel = toScheduledLabel(post.qtShare?.publishAt, now);
-    if (scheduledLabel !== null && !isAdmin && post.authorId !== userId) {
+    const devotionStaff = userId ? await this.canPostDevotion(userId) : false;
+    if (scheduledLabel !== null && !devotionStaff && post.authorId !== userId) {
       throw new NotFoundException('게시글을 찾을 수 없습니다.');
     }
 
@@ -773,11 +776,21 @@ export class PostsService {
     return this.findQtShare(id, userId);
   }
 
-  // 오늘의 묵상(공식 묵상)은 관리자만 올리고 바꾼다 (SCRUM-336).
+  // 오늘의 묵상(공식 묵상)은 관리자와 임원만 올리고 바꾼다 (SCRUM-336·342).
   private async assertCanPostOfficial(userId: string): Promise<void> {
-    if (!(await this.isAdminUser(userId))) {
-      throw new ForbiddenException('오늘의 묵상은 관리자만 올릴 수 있어요.');
+    if (!(await this.canPostDevotion(userId))) {
+      throw new ForbiddenException(
+        '오늘의 묵상은 관리자·임원만 올릴 수 있어요.',
+      );
     }
+  }
+
+  private async canPostDevotion(userId: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { isAdmin: true, isExecutive: true },
+    });
+    return can(user, 'postDevotion');
   }
 
   // 삭제는 soft delete — 목록·상세가 deletedAt으로 거른다.

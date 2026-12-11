@@ -20,6 +20,7 @@ import type {RootStackParamList} from "../../shared/types/navigation";
 import {createQtShare, fetchQtDetails, updateQtShare} from "./api";
 import { KeyboardAvoidingContainer } from "../../shared/components/base/KeyboardAvoidingContainer";
 import { useMe } from "../profile/useMe";
+import { canStaff } from "../../shared/utils/staff";
 
 // 오늘의 묵상을 켰을 때 빈 내용 칸에 채워 주는 틀 (SCRUM-336) — 목사님이 카톡방에 올리던 순서 그대로다.
 const DEVOTION_TEMPLATE = "은혜받은 말씀\n\n\n은혜 받은 내용\n\n\n기도\n";
@@ -48,8 +49,8 @@ export function QtBoardWriteScreen () {
     const [bodyPhotoUris, setBodyPhotoUris] = useState<string[]>([])
     // 익명으로 쓰기 — 일반 회원에겐 "익명", 관리자·작성자 본인에겐 "익명(실명)"으로 보인다 (기도제목과 같은 규칙).
     const [anonymous, setAnonymous] = useState(false)
-    // 오늘의 묵상(공식 묵상)으로 올리기 — 관리자에게만 스위치가 보인다 (SCRUM-336). 권한은 서버가 다시 본다.
-    const isAdmin = useMe()?.isAdmin === true
+    // 오늘의 묵상(공식 묵상)으로 올리기 — 관리자와 임원에게만 스위치가 보인다 (SCRUM-336·342). 권한은 서버가 다시 본다.
+    const isAdmin = canStaff(useMe(), "postDevotion")
     const [official, setOfficial] = useState(false)
     const handleOfficialChange = (next: boolean) => {
         setOfficial(next)

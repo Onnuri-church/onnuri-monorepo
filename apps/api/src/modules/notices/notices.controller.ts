@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { AdminGuard } from '../../common/guards/admin.guard';
+import { RequireCapability, StaffGuard } from '../../common/guards/staff.guard';
 import {
   ContentManagerGuard,
   RequireContentPermission,
@@ -97,20 +97,23 @@ export class NoticesController {
     return this.noticesService.findNotice(id);
   }
 
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  @UseGuards(JwtAuthGuard, StaffGuard)
+  @RequireCapability('manageNotices')
   @DedupeCreate()
   @Post()
   createNotice(@CurrentUser() user: JwtPayload, @Body() dto: CreateNoticeDto) {
     return this.noticesService.createNotice(user.sub, dto);
   }
 
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  @UseGuards(JwtAuthGuard, StaffGuard)
+  @RequireCapability('manageNotices')
   @Patch(':id')
   updateNotice(@Param('id') id: string, @Body() dto: UpdateNoticeDto) {
     return this.noticesService.updateNotice(id, dto);
   }
 
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  @UseGuards(JwtAuthGuard, StaffGuard)
+  @RequireCapability('manageNotices')
   @Delete(':id')
   removeNotice(@Param('id') id: string) {
     return this.noticesService.removeNotice(id);

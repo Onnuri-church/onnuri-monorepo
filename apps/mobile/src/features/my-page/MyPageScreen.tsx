@@ -203,6 +203,14 @@ export function MyPageScreen() {
       onPress: () => navigation.navigate("TeamFollowerNoteBoard", { teamId: leaderTeam.id }),
     });
   }
+  // 임원 (SCRUM-342) — 관리자가 아니어도 회원 관리와 출석부가 붙는다. 팀장·셀장을 겸하면 그 메뉴 아래에 이어진다.
+  // 묵상·공지·소그룹은 각 게시판 안에서 버튼이 보인다 (따로 메뉴를 두지 않는다).
+  if (role !== "admin" && me?.isExecutive === true) {
+    roleLinks.push(
+      { label: t("회원 관리"), onPress: () => navigation.navigate("AdminMemberList") },
+      { label: t("출석부"), onPress: () => navigation.navigate("AdminAttendance") },
+    );
+  }
   // 업로드 권한이 켜진 팀의 팀원(팀장 포함)에게는 등급과 무관하게 해당 메뉴가 붙는다.
   // 관리자는 이미 홈 배너 관리가 있으니 중복해서 붙이지 않는다.
   if (role !== "admin") {
@@ -317,7 +325,14 @@ export function MyPageScreen() {
                 onPress: () =>
                   navigation.navigate(role === "admin" ? "GroupMeeting" : "MyGroupMeetings"),
               },
-              { label: t("공지사항"), onPress: () => navigation.navigate("NoticeList") },
+              // 임원은 소그룹에 참여도 하고 관리도 한다 — "내 소그룹"은 그대로 두고 관리용 입구를 하나 더 둔다 (SCRUM-342).
+              ...(role !== "admin" && me?.isExecutive === true
+                ? [{ label: t("취향 소그룹 관리"), onPress: () => navigation.navigate("GroupMeeting") }]
+                : []),
+              {
+                label: t("공지사항"),
+                onPress: () => navigation.navigate("NoticeList"),
+              },
             ]}
           />
         </View>

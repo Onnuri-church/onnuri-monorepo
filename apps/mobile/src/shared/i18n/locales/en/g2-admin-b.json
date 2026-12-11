@@ -81,5 +81,15 @@
   "자동": "Auto",
   "1부": "Part 1",
   "2부": "Part 2",
-  "자동은 생년월일로 정해요 (20~27살 1부, 28살부터 2부).": "Auto follows the birth year (ages 20–27: Part 1, 28+: Part 2)."
+  "자동은 생년월일로 정해요 (20~27살 1부, 28살부터 2부).": "Auto follows the birth year (ages 20–27: Part 1, 28+: Part 2).",
+  "임원": "Executive",
+  "임원은 오늘의 묵상·공지·취향 소그룹·회원 관리·출석부를 쓸 수 있어요.": "Executives can use today's devotion, notices, hobby groups, member management and the attendance sheet.",
+  "임원 {{count}}명의 등급을 모두 해제할까요?": "Remove the executive grade from all {{count}} members?",
+  "해제한 뒤에는 회원 수정에서 한 명씩 다시 지정해야 해요.": "After this, you'll need to assign them again one by one.",
+  "전체 해제": "Remove all",
+  "해제하지 못했어요": "Couldn't remove",
+  "임원 전체 해제": "Remove all executives",
+  "지정된 임원이 없어요.": "No executives assigned.",
+  "{{count}}명": "{{count}} members",
+  "취향 소그룹 관리": "Manage hobby groups"
 }
