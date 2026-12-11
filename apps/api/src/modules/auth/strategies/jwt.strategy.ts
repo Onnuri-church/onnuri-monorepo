@@ -14,6 +14,8 @@ export interface JwtPayload {
 // 토큰을 확인하면서 읽어 둔 사용자 상태 (SCRUM-286) — 가드·인터셉터가 User를 다시 읽지 않고 이 값을 쓴다.
 export interface AuthUser extends JwtPayload {
   isAdmin: boolean;
+  /** 임원 (SCRUM-342) — 할 수 있는 일은 common/utils/permissions.ts */
+  isExecutive: boolean;
   suspendedUntil: Date | null;
 }
 
@@ -39,6 +41,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         withdrawnAt: true,
         isReviewAccount: true,
         isAdmin: true,
+        isExecutive: true,
         suspendedUntil: true,
       },
     });
@@ -49,6 +52,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     return {
       sub: payload.sub,
       isAdmin: user.isAdmin,
+      isExecutive: user.isExecutive,
       suspendedUntil: user.suspendedUntil,
     };
   }

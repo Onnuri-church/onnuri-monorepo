@@ -12,7 +12,7 @@ import {
 
 import { BlockSuspended } from '../../common/decorators/block-suspended.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { AdminGuard } from '../../common/guards/admin.guard';
+import { RequireCapability, StaffGuard } from '../../common/guards/staff.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy';
@@ -60,7 +60,8 @@ export class GroupMeetingsController {
     return this.groupMeetingsService.findOne(id, user?.sub);
   }
 
-  @UseGuards(JwtAuthGuard, AdminGuard)
+  @UseGuards(JwtAuthGuard, StaffGuard)
+  @RequireCapability('manageHobbyGroups')
   @DedupeCreate()
   @BlockSuspended()
   @Post()

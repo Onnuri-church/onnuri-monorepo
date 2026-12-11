@@ -20,6 +20,7 @@ import { colors } from "../../shared/theme/tokens";
 import type { RootStackParamList } from "../../shared/types/navigation";
 import { useAdminMembers } from "../admin/api";
 import { useMe } from "../profile/useMe";
+import { canStaff } from "../../shared/utils/staff";
 import { fetchGroupMeetingDetail, useCreateGroupMeeting, useUpdateGroupMeeting } from "./api";
 import { KeyboardAvoidingContainer } from "../../shared/components/base/KeyboardAvoidingContainer";
 
@@ -46,7 +47,8 @@ export function GroupMeetingFormScreen() {
 
   // 소그룹장 선택지(GET /users)는 관리자 전용이다 — 비관리자 소그룹장이 수정으로 들어오면
   // 403으로 선택지가 비므로, 추가 피커를 숨기고 요청도 보내지 않는다 (기존 소그룹장 제거는 가능).
-  const isAdmin = useMe()?.isAdmin === true;
+  // 소그룹장 지정까지 포함한 생성·수정은 관리자와 임원 (SCRUM-342)
+  const isAdmin = canStaff(useMe(), "manageHobbyGroups");
   const { data: members } = useAdminMembers(isAdmin);
   const createMeeting = useCreateGroupMeeting();
   const updateMeeting = useUpdateGroupMeeting(meetingId ?? "");

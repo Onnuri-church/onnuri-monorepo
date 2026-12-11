@@ -26,6 +26,7 @@ import { Skeleton } from "../../shared/components/base/Skeleton";
 import { colors } from "../../shared/theme/tokens";
 import type { RootStackParamList } from "../../shared/types/navigation";
 import { useMe } from "../profile/useMe";
+import { canStaff } from "../../shared/utils/staff";
 import { ensureNotSuspended } from "../profile/ensureNotSuspended";
 import { CardImageFallback } from "./components/CardImageFallback";
 import { FilterChip } from "./components/FilterChip";
@@ -86,7 +87,8 @@ export function GroupMeetingScreen() {
 
   // 관리자는 헤더 "편집"으로 카드 위 연필/휴지통을 켠다 (2026-09-21 관리자 시안).
   const me = useMe();
-  const isAdmin = me?.isAdmin === true;
+  // 소그룹 생성·편집은 관리자와 임원 (SCRUM-342)
+  const isAdmin = canStaff(me, "manageHobbyGroups");
   const [editing, setEditing] = useState(false);
   const deleteDialogRef = useRef<AppDialogRef>(null);
   const [deleteTarget, setDeleteTarget] = useState<GroupMeeting | null>(null);

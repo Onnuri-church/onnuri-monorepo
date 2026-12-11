@@ -135,7 +135,9 @@ model User {
   phone     String? // 연락처 — 프로필에서 직접 입력 (소셜 로그인 미제공, 본인인증 없음)
   avatarUrl String?
   intro     String? // 한 줄 소개
-  isAdmin   Boolean   @default(false) // 관리자(임원) — 임원이 수동 지정
+  isAdmin   Boolean   @default(false) // 관리자 — 수동 지정
+  // 임원 (SCRUM-342) — 관리자가 회원 관리에서 지정. 할 수 있는 일은 common/utils/permissions.ts의 권한표.
+  isExecutive Boolean @default(false)
   // 청년부 1부·2부를 관리자가 직접 지정한 값 (SCRUM-292). null이면 생년월일로 자동 계산한다
   // (연 나이 20~27 → 1부, 28 이상 → 2부). 특별한 경우에만 채운다.
   partOverride YouthPart?

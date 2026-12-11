@@ -112,6 +112,16 @@ function useInvalidateMembers() {
   };
 }
 
+// 임원 전체 해제 (관리자 전용 POST /users/executives/clear, SCRUM-342) — 풀린 인원수를 돌려준다.
+export function useClearExecutives() {
+  const invalidateMembers = useInvalidateMembers();
+  return useMutation({
+    mutationFn: () =>
+      apiClient.post<{ count: number }>("/users/executives/clear").then((res) => res.data),
+    onSuccess: () => invalidateMembers(),
+  });
+}
+
 export function useUpdateAdminMember(memberId: string) {
   const invalidateMembers = useInvalidateMembers();
   const queryClient = useQueryClient();

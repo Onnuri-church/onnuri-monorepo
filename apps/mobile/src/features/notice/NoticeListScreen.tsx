@@ -22,6 +22,7 @@ import { YearMonthPicker } from "../../shared/components/composed/YearMonthPicke
 import { colors } from "../../shared/theme/tokens";
 import type { RootStackParamList } from "../../shared/types/navigation";
 import { useMe } from "../profile/useMe";
+import { canStaff } from "../../shared/utils/staff";
 import { toNoticeDateLabel, useDeleteNotice, useNoticeList } from "./api";
 import { usePullToRefresh } from "../../shared/hooks/usePullToRefresh";
 import { ThemedRefreshControl } from "../../shared/components/base/ThemedRefreshControl";
@@ -40,7 +41,8 @@ export function NoticeListScreen() {
   const notices = (data?.pages ?? []).flatMap((page) => page.items);
   const months = data?.pages[0]?.months ?? [];
   const selectedMonth = data?.pages[0]?.selectedMonth ?? null;
-  const isAdmin = useMe()?.isAdmin === true;
+  // 공지 등록·수정·삭제는 관리자와 임원 (SCRUM-342)
+  const isAdmin = canStaff(useMe(), "manageNotices");
   const deleteNotice = useDeleteNotice();
   const { width: windowWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();

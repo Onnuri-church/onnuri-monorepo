@@ -30,6 +30,7 @@ import {
 function describeCandidate(candidate: LeaderRoomCandidate, t: TFunction): string {
   const gradeLabel: Record<LeaderGrade, string> = {
     admin: t("관리자"),
+    executive: t("임원"),
     teamLeader: t("팀장"),
     cellLeader: t("셀장"),
     viceLeader: t("부셀장"),
