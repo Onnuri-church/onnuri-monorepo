@@ -76,6 +76,9 @@ export function TeamFormScreen() {
   // 콘텐츠 업로드 권한 — 켜면 이 팀의 팀원(팀장 포함) 전원이 주보 등록 / 홈 배너 관리를 할 수 있다.
   const [canUploadBulletin, setCanUploadBulletin] = useState(false);
   const [canManageBanner, setCanManageBanner] = useState(false);
+  // 운영 조직(임원 등)인지 (SCRUM-343) — 켜면 팀 스토리의 "섬기는 사람들" 구역에 보이고,
+  // 회원이 프로필에서 직접 고를 수 없게 된다.
+  const [leadership, setLeadership] = useState(false);
   // 입력칸이 기존 팀으로 채워졌는지 — 나가기 확인의 "처음 상태"를 채워진 뒤에 잡으려고 둔다.
   const [prefilled, setPrefilled] = useState(false);
 
@@ -94,12 +97,13 @@ export function TeamFormScreen() {
     setDescription(team.description ?? "");
     setCanUploadBulletin(team.canUploadBulletin);
     setCanManageBanner(team.canManageBanner);
+    setLeadership(team.kind === "LEADERSHIP");
     setPrefilled(true);
   }, [team]);
 
   // 입력하던 내용이 있는 채로 뒤로가기를 누르면 확인을 받는다. 저장에 성공해 화면이 닫힐 때는 막지 않는다(locked).
   const dirty = useFormDirty(
-    { name, leaderIds, iconName, coverUri, tagline, description, canUploadBulletin, canManageBanner },
+    { name, leaderIds, iconName, coverUri, tagline, description, canUploadBulletin, canManageBanner, leadership },
     !teamId || prefilled,
   );
   const discardDialog = useDiscardGuard({ dirty, submitting: locked, mode: teamId ? "edit" : "create" });
@@ -119,6 +123,7 @@ export function TeamFormScreen() {
         coverImageUrl,
         canUploadBulletin,
         canManageBanner,
+        kind: leadership ? ("LEADERSHIP" as const) : ("MINISTRY" as const),
       };
       if (teamId) {
         await updateTeam.mutateAsync(body);
@@ -267,6 +272,18 @@ export function TeamFormScreen() {
                   </View>
                   <Toggle value={canManageBanner} onValueChange={setCanManageBanner} />
                 </View>
+              </View>
+            </Field>
+
+            <Field label={t("팀 종류")}>
+              <View className="flex-row items-center justify-between">
+                <View className="flex-1 pr-4">
+                  <Text className="text-body-main text-text-normal">{t("운영 조직 (임원 등)")}</Text>
+                  <Text className="text-body-small text-text-alternative">
+                    {t("팀 스토리의 '섬기는 사람들'에 따로 보이고, 회원이 직접 들어올 수 없어요.")}
+                  </Text>
+                </View>
+                <Toggle value={leadership} onValueChange={setLeadership} />
               </View>
             </Field>
           </View>
