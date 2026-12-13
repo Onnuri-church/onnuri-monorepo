@@ -2,7 +2,7 @@
 // 팀 목록 요약(TeamSummary)은 프로필 설정과 같이 쓰는 계약이라 user.ts에 있다.
 
 import type { FollowerNoteCommentInfo } from "./cell";
-import type { TeamRole } from "./user";
+import type { TeamKind, TeamRole } from "./user";
 
 /** GET /teams/:id 응답의 팀원 한 명 — 진행 중(endedAt 없음) 멤버십 기준 */
 export interface TeamMemberInfo {
@@ -32,6 +32,8 @@ export interface TeamDetailResponse {
   canUploadBulletin: boolean;
   /** 이 팀의 팀원(팀장 포함)이 홈 배너를 관리할 수 있는지 */
   canManageBanner: boolean;
+  /** 사역팀인지 운영 조직(임원 등)인지 — 이전 서버 응답에는 없을 수 있다 (SCRUM-343) */
+  kind?: TeamKind;
   members: TeamMemberInfo[];
 }
 
@@ -66,6 +68,8 @@ export interface CreateTeamRequest {
   coverImageUrl?: string | null;
   canUploadBulletin?: boolean;
   canManageBanner?: boolean;
+  /** 팀 종류 — 생략하면 사역팀 (SCRUM-343) */
+  kind?: TeamKind;
 }
 
 /** PATCH /teams/:id 요청 본문 — 보낸 필드만 반영된다. */

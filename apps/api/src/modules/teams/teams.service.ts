@@ -22,7 +22,13 @@ export class TeamsService {
   async findAll(): Promise<TeamSummary[]> {
     const teams = await this.prisma.team.findMany({
       where: { deletedAt: null, ...groupScopeWhere() },
-      select: { id: true, name: true, iconUrl: true, tagline: true },
+      select: {
+        id: true,
+        name: true,
+        iconUrl: true,
+        tagline: true,
+        kind: true,
+      },
       orderBy: { name: 'asc' },
     });
 
@@ -32,6 +38,7 @@ export class TeamsService {
       name: team.name,
       iconName: team.iconUrl,
       tagline: team.tagline,
+      kind: team.kind,
     }));
   }
 
@@ -48,6 +55,7 @@ export class TeamsService {
         coverImageUrl: true,
         canUploadBulletin: true,
         canManageBanner: true,
+        kind: true,
         memberships: {
           where: { endedAt: null },
           select: {
@@ -81,6 +89,7 @@ export class TeamsService {
       coverImageUrl: team.coverImageUrl,
       canUploadBulletin: team.canUploadBulletin,
       canManageBanner: team.canManageBanner,
+      kind: team.kind,
       members,
     };
   }
@@ -100,6 +109,7 @@ export class TeamsService {
           coverImageUrl: dto.coverImageUrl ?? null,
           canUploadBulletin: dto.canUploadBulletin ?? false,
           canManageBanner: dto.canManageBanner ?? false,
+          kind: dto.kind ?? 'MINISTRY',
         },
         select: { id: true },
       });
@@ -135,6 +145,7 @@ export class TeamsService {
           ...(dto.canManageBanner !== undefined && {
             canManageBanner: dto.canManageBanner,
           }),
+          ...(dto.kind !== undefined && { kind: dto.kind }),
         },
       });
       if (dto.leaderIds) await this.setLeaders(tx, id, dto.leaderIds);

@@ -446,5 +446,36 @@ describe('Users (e2e)', () => {
 
     it('이름이 비어 있으면 400', () =>
       patchMe({ ...validBody(), name: '   ' }).expect(400));
+
+    // 운영 조직(임원 등) 팀은 관리자가 배정한다 (SCRUM-343) — 프로필에서 스스로 들어갈 수 없다.
+    it('운영 조직 팀은 본인이 프로필에서 들어갈 수 없고, 이미 속한 사람은 그대로 저장된다', async () => {
+      const leadership = await prisma.team.create({
+        data: { name: `${FIXTURE_PREFIX}임원`, kind: 'LEADERSHIP' },
+      });
+      const body = { ...validBody(), teamIds: [teamAId, leadership.id] };
+      await patchMe(body).expect(403);
+
+      const newcomer = await prisma.user.findUniqueOrThrow({
+        where: { email: `newcomer@${EMAIL_DOMAIN}` },
+        select: { id: true },
+      });
+      await prisma.teamMembership.create({
+        data: {
+          teamId: leadership.id,
+          userId: newcomer.id,
+          role: 'MEMBER',
+          startedAt: new Date(),
+        },
+      });
+      await patchMe(body).expect(200);
+
+      const teams = await request(app.getHttpServer())
+        .get('/teams')
+        .expect(200);
+      const listed = (teams.body as { id: string; kind?: string }[]).find(
+        (team) => team.id === leadership.id,
+      );
+      expect(listed?.kind).toBe('LEADERSHIP');
+    });
   });
 });
