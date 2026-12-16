@@ -170,6 +170,8 @@ function TeamStoryDetailHeader({ teamId }: { teamId: string }) {
 export function RootNavigator() {
   const { t } = useTranslation();
   const session = useAuthStore((state) => state.session);
+  // 헤더의 관리자 전용 버튼(데이터 다운로드)을 가리는 데 쓴다. 게스트·로그인 전에는 undefined.
+  const me = useMe();
   // 화면 전환 중 비는 바탕(카드 배경)이 흰색으로 번쩍이지 않게 네비게이션 테마도 현재 테마 색을 쓴다.
   const themeColors = useThemeColors();
   const navigationTheme = {
@@ -848,7 +850,8 @@ export function RootNavigator() {
                 <Header
                   variant="sub"
                   title={t("회원 관리")}
-                  rightAction="text"
+                  // 데이터 다운로드는 관리자만 된다 (서버도 AdminGuard) — 임원에게는 버튼을 숨긴다.
+                  rightAction={me?.isAdmin === true ? "text" : "none"}
                   rightLabel={t("다운로드")}
                   onPressRightLabel={() => nav.navigate("AdminDataDownload")}
                 />
@@ -888,7 +891,8 @@ export function RootNavigator() {
                 <Header
                   variant="sub"
                   title={t("출석부")}
-                  rightAction="text"
+                  // 데이터 다운로드는 관리자만 된다 (서버도 AdminGuard) — 임원에게는 버튼을 숨긴다.
+                  rightAction={me?.isAdmin === true ? "text" : "none"}
                   rightLabel={t("다운로드")}
                   onPressRightLabel={() => nav.navigate("AdminDataDownload")}
                 />
