@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Text, View, ScrollView } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 
+import { ImageCropEditor } from "./ImageCropEditor";
 import { ImageSlot } from "./ImageSlot";
 import { useImagePicker } from "../../hooks/useImagePicker";
 import { ImagePickerSheet } from "./ImagePickerSheet";
@@ -40,6 +41,13 @@ export function ImageUploadBoxMultiple({
 
   const { sheetRef, handleUploadPress, handleTakePhoto } = useImagePicker(applyPickerResult);
 
+  // 자르기·돌리기 화면에 올려 둔 사진의 순번 (SCRUM-344). null이면 닫힘.
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const handleEditDone = (editedUri: string) => {
+    onChange?.(imageUris.map((uri, index) => (index === editingIndex ? editedUri : uri)));
+    setEditingIndex(null);
+  };
+
   const [containerWidth, setContainerWidth] = useState(0);
   const slotSize = containerWidth > 0 ? (containerWidth - GAP) / 2 : INITIAL_SLOT_SIZE;
 
@@ -67,7 +75,11 @@ export function ImageUploadBoxMultiple({
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-4">
         {imageUris.map((uri, index) => (
           <View key={index} style={{ width: slotSize, height: slotSize }}>
-            <ImageSlot imageUri={uri} onDeletePress={() => handleDeletePress(index)} />
+            <ImageSlot
+              imageUri={uri}
+              onDeletePress={() => handleDeletePress(index)}
+              onEditPress={() => setEditingIndex(index)}
+            />
           </View>
         ))}
 
@@ -93,6 +105,12 @@ export function ImageUploadBoxMultiple({
             [t("앨범에서 선택"), handlePickFromAlbum],
           ] as const
         }
+      />
+
+      <ImageCropEditor
+        uri={editingIndex !== null ? (imageUris[editingIndex] ?? null) : null}
+        onCancel={() => setEditingIndex(null)}
+        onDone={handleEditDone}
       />
     </View>
   );
