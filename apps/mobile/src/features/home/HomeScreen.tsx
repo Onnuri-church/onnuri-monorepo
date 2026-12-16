@@ -200,7 +200,6 @@ export function HomeScreen() {
               author={homePosts.devotion.authorName}
               passage={homePosts.devotion.passage}
               title={homePosts.devotion.title}
-              excerpt={homePosts.devotion.excerpt}
               onPress={() =>
                 navigation.navigate("QtBoardDetail", { id: homePosts.devotion?.id ?? "" })
               }
