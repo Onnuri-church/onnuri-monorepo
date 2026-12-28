@@ -26,6 +26,7 @@ interface ZoomableImageProps {
 }
 
 // 두 손가락으로 확대·축소하고, 확대한 상태에서는 한 손가락으로 옮겨 보고, 두 번 탭하면 확대/원래대로.
+// 확대는 손가락(또는 탭한 자리)을 기준으로 한다.
 // 사진은 박스 안에 비율을 지켜 꽉 차게(contain) 가운데에 놓는다.
 export function ZoomableImage({ uri, width, height, zoomed, onZoomChange }: ZoomableImageProps) {
   const imageWidth = width * FIT_WIDTH_RATIO;
@@ -36,16 +37,28 @@ export function ZoomableImage({ uri, width, height, zoomed, onZoomChange }: Zoom
   const translateY = useSharedValue(0);
   const savedX = useSharedValue(0);
   const savedY = useSharedValue(0);
+  // 핀치를 시작할 때 두 손가락 사이 지점 (영역 가운데 기준) — 확대하는 동안 이 지점 아래의 사진이 따라온다.
+  const pinchFocalX = useSharedValue(0);
+  const pinchFocalY = useSharedValue(0);
 
   const notifyZoom = (zoomed: boolean) => onZoomChange?.(zoomed);
 
-  // 확대한 만큼만 옮길 수 있게 가장자리를 제한한다.
+  // 확대한 만큼만 옮길 수 있게 가장자리를 제한한다 — 배율을 인자로 받아서, 아직 스프링으로 가는 중인
+  // 목표 배율(두 번 탭)로도 계산할 수 있다.
+  const clampX = (x: number, atScale: number) => {
+    "worklet";
+    const maxX = (imageWidth * (atScale - 1)) / 2;
+    return Math.min(Math.max(x, -maxX), maxX);
+  };
+  const clampY = (y: number, atScale: number) => {
+    "worklet";
+    const maxY = (imageHeight * (atScale - 1)) / 2;
+    return Math.min(Math.max(y, -maxY), maxY);
+  };
   const clampOffsets = () => {
     "worklet";
-    const maxX = (imageWidth * (scale.value - 1)) / 2;
-    const maxY = (imageHeight * (scale.value - 1)) / 2;
-    translateX.value = Math.min(Math.max(translateX.value, -maxX), maxX);
-    translateY.value = Math.min(Math.max(translateY.value, -maxY), maxY);
+    translateX.value = clampX(translateX.value, scale.value);
+    translateY.value = clampY(translateY.value, scale.value);
   };
 
   const reset = () => {
@@ -59,9 +72,27 @@ export function ZoomableImage({ uri, width, height, zoomed, onZoomChange }: Zoom
     runOnJS(notifyZoom)(false);
   };
 
+  // 두 손가락 사이 지점을 기준으로 확대한다. 사진 위의 점 p는 화면에서 (옮김 + 배율 × p)에 보이므로,
+  // 시작할 때 손가락 아래에 있던 점이 계속 손가락 아래에 있으려면
+  //   옮김 = 지금 손가락 위치 − (지금 배율 ÷ 시작 배율) × (시작 손가락 위치 − 시작 옮김)
+  // 이어야 한다. 배율만 바꾸면 사진 가운데로만 커진다 (SCRUM-345).
   const pinch = Gesture.Pinch()
+    .onStart((event) => {
+      pinchFocalX.value = event.focalX - width / 2;
+      pinchFocalY.value = event.focalY - height / 2;
+      savedX.value = translateX.value;
+      savedY.value = translateY.value;
+    })
     .onUpdate((event) => {
-      scale.value = Math.min(Math.max(savedScale.value * event.scale, MIN_SCALE), MAX_SCALE);
+      // 한 손가락을 먼저 떼면 기준점이 남은 손가락으로 튀어서 사진이 확 밀린다 — 두 손가락일 때만 따라간다.
+      if (event.numberOfPointers !== 2) return;
+      const nextScale = Math.min(Math.max(savedScale.value * event.scale, MIN_SCALE), MAX_SCALE);
+      const ratio = nextScale / savedScale.value;
+      const focalX = event.focalX - width / 2;
+      const focalY = event.focalY - height / 2;
+      scale.value = nextScale;
+      translateX.value = clampX(focalX - ratio * (pinchFocalX.value - savedX.value), nextScale);
+      translateY.value = clampY(focalY - ratio * (pinchFocalY.value - savedY.value), nextScale);
     })
     .onEnd(() => {
       if (scale.value <= 1.05) {
@@ -91,15 +122,22 @@ export function ZoomableImage({ uri, width, height, zoomed, onZoomChange }: Zoom
       savedY.value = translateY.value;
     });
 
+  // 두 번 탭도 탭한 자리를 기준으로 확대한다 — 배율 1(옮김 0)에서 시작하므로 옮김 = 탭 위치 × (1 − 배율).
   const doubleTap = Gesture.Tap()
     .numberOfTaps(2)
-    .onEnd(() => {
+    .onEnd((event) => {
       if (scale.value > 1) {
         reset();
         return;
       }
+      const targetX = clampX((event.x - width / 2) * (1 - DOUBLE_TAP_SCALE), DOUBLE_TAP_SCALE);
+      const targetY = clampY((event.y - height / 2) * (1 - DOUBLE_TAP_SCALE), DOUBLE_TAP_SCALE);
       scale.value = withSpring(DOUBLE_TAP_SCALE, ZOOM_SPRING);
+      translateX.value = withSpring(targetX, ZOOM_SPRING);
+      translateY.value = withSpring(targetY, ZOOM_SPRING);
       savedScale.value = DOUBLE_TAP_SCALE;
+      savedX.value = targetX;
+      savedY.value = targetY;
       runOnJS(notifyZoom)(true);
     });
 
