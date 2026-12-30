@@ -324,7 +324,10 @@ export function ProfileSetupScreen() {
           <MultiSelectChips
             label={t("소속 팀")}
             hint={t("여러 팀을 고를 수 있어요. 소속이 없으면 비워두세요.")}
-            options={(teams ?? []).map((item) => item.name)}
+            // 운영 조직(임원 등)은 관리자가 배정한다 (SCRUM-343) — 이미 속한 사람에게만 선택지로 보인다.
+            options={(teams ?? [])
+              .filter((item) => item.kind !== "LEADERSHIP" || selectedTeams.includes(item.name))
+              .map((item) => item.name)}
             selected={selectedTeams}
             onToggle={(name) => {
               teamsTouched.current = true;

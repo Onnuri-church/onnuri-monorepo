@@ -1089,6 +1089,21 @@ export class UsersService {
         if (found !== dto.teamIds.length) {
           throw new BadRequestException('존재하지 않는 팀입니다.');
         }
+        // 운영 조직(임원 등)은 본인이 프로필에서 들어갈 수 없다 (SCRUM-343) — 관리자가 배정한다.
+        // 이미 속해 있는 사람이 프로필을 다시 저장하는 것은 막지 않는다.
+        const newLeadership = await tx.team.findFirst({
+          where: {
+            id: { in: dto.teamIds },
+            kind: 'LEADERSHIP',
+            memberships: { none: { userId, endedAt: null } },
+          },
+          select: { name: true },
+        });
+        if (newLeadership) {
+          throw new ForbiddenException(
+            `${newLeadership.name} 팀은 관리자가 배정해요. 다른 팀을 골라주세요.`,
+          );
+        }
       }
 
       await tx.user.update({

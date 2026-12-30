@@ -91,5 +91,10 @@
   "임원 전체 해제": "Remove all executives",
   "지정된 임원이 없어요.": "No executives assigned.",
   "{{count}}명": "{{count}} members",
-  "취향 소그룹 관리": "Manage hobby groups"
+  "취향 소그룹 관리": "Manage hobby groups",
+  "섬기는 사람들": "Those who serve",
+  "사역팀": "Ministry teams",
+  "팀 종류": "Team type",
+  "운영 조직 (임원 등)": "Leadership group (executives, etc.)",
+  "팀 스토리의 '섬기는 사람들'에 따로 보이고, 회원이 직접 들어올 수 없어요.": "Shown separately under 'Those who serve' in Team Story; members can't join on their own."
 }

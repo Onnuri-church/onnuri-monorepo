@@ -4,6 +4,7 @@ import {
   ArrayUnique,
   IsArray,
   IsBoolean,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -52,4 +53,9 @@ export class UpdateTeamDto {
   @IsOptional()
   @IsBoolean()
   canManageBanner?: boolean;
+
+  // 팀 종류 (SCRUM-343) — 사역팀(MINISTRY) 또는 운영 조직(LEADERSHIP). 생략하면 사역팀.
+  @IsOptional()
+  @IsIn(['MINISTRY', 'LEADERSHIP'])
+  kind?: 'MINISTRY' | 'LEADERSHIP';
 }

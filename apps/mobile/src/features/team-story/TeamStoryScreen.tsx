@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import type { TeamSummary } from "@onnuri/shared";
+
 import { useDeleteTeam, useTeams } from "./api";
 import { TeamListItem } from "./components/TeamListItem";
 import { AppDialog, type AppDialogRef } from "../../shared/components/base/AppDialog";
@@ -79,6 +81,24 @@ export function TeamStoryScreen() {
     deleteDialogRef.current?.close();
   };
 
+  const leadershipTeams = (teams ?? []).filter((team) => team.kind === "LEADERSHIP");
+  const ministryTeams = (teams ?? []).filter((team) => team.kind !== "LEADERSHIP");
+  const renderTeam = (team: TeamSummary) => (
+    <TeamListItem
+      key={team.id}
+      name={team.name}
+      description={team.tagline ?? ""}
+      // iconName에는 아이콘 이름이 들어온다 (시드가 넣는 값) — 등록 안 된 이름이면 안 그린다.
+      icon={isIconName(team.iconName) ? team.iconName : undefined}
+      onPress={() => navigation.navigate("TeamStoryDetail", { teamId: team.id })}
+      // 콜백을 안 넘기면 수정·삭제 아이콘이 안 나온다 — 편집 모드가 아니면 목록 그대로다.
+      onEditPress={
+        canManage && editing ? () => navigation.navigate("TeamForm", { teamId: team.id }) : undefined
+      }
+      onDeletePress={canManage && editing ? () => handleDeletePress(team.id) : undefined}
+    />
+  );
+
   return (
     // 아이폰 시스템 탭바는 화면의 맨 바깥에 있는 스크롤 뷰만 찾아 스크롤 시 접힌다 (SCRUM-334) —
     // 스크롤 뷰를 View로 한 겹 감싸면 못 찾아서, 배경색을 스크롤 뷰에 직접 준다 (홈과 같은 구조).
@@ -116,25 +136,19 @@ export function TeamStoryScreen() {
             {t("등록된 팀이 없어요")}
           </Text>
         )}
-        {/* 행끼리는 구분선만으로 나눈다 — 셀 목록과 같은 간격 (SCRUM-202) */}
+        {/* 운영 조직(임원 등)과 사역팀을 구역으로 나눈다 (SCRUM-343). 운영 조직이 하나도 없으면
+            구역 제목 없이 지금까지처럼 목록만 그린다. 행끼리는 구분선만으로 나눈다 (SCRUM-202). */}
+        {leadershipTeams.length > 0 && (
+          <View>
+            <Text className="mb-1 text-label-medium text-text-alternative">{t("섬기는 사람들")}</Text>
+            {leadershipTeams.map(renderTeam)}
+          </View>
+        )}
         <View>
-          {(teams ?? []).map((team) => (
-            <TeamListItem
-              key={team.id}
-              name={team.name}
-              description={team.tagline ?? ""}
-              // iconName에는 아이콘 이름이 들어온다 (시드가 넣는 값) — 등록 안 된 이름이면 안 그린다.
-              icon={isIconName(team.iconName) ? team.iconName : undefined}
-              onPress={() => navigation.navigate("TeamStoryDetail", { teamId: team.id })}
-              // 콜백을 안 넘기면 수정·삭제 아이콘이 안 나온다 — 편집 모드가 아니면 목록 그대로다.
-              onEditPress={
-                canManage && editing
-                  ? () => navigation.navigate("TeamForm", { teamId: team.id })
-                  : undefined
-              }
-              onDeletePress={canManage && editing ? () => handleDeletePress(team.id) : undefined}
-            />
-          ))}
+          {leadershipTeams.length > 0 && ministryTeams.length > 0 && (
+            <Text className="mb-1 mt-2 text-label-medium text-text-alternative">{t("사역팀")}</Text>
+          )}
+          {ministryTeams.map(renderTeam)}
         </View>
 
         {/* 새 팀 만들기. 파라미터 없이 열면 폼이 생성 모드가 된다.
