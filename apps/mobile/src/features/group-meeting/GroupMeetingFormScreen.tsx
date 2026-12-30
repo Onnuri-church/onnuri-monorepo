@@ -8,6 +8,7 @@ import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 
 import { Button } from "../../shared/components/base/Button";
 import { Icon } from "../../shared/components/base/Icon";
+import { ImageCropEditor } from "../../shared/components/base/ImageCropEditor";
 import { ImageSlot } from "../../shared/components/base/ImageSlot";
 import { TextAreaField } from "../../shared/components/base/TextAreaField";
 import { TextField } from "../../shared/components/base/TextField";
@@ -84,6 +85,9 @@ export function GroupMeetingFormScreen() {
     cost.trim() !== "" &&
     leaders.length > 0;
 
+  // 자르기·돌리기 화면 (SCRUM-344) — 지금 배경사진을 편집 화면에 올렸는지.
+  const [editingCover, setEditingCover] = useState(false);
+
   const handleCoverUploadPress = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
     if (result.canceled) return;
@@ -151,6 +155,7 @@ export function GroupMeetingFormScreen() {
                 outline
                 onUploadPress={handleCoverUploadPress}
                 onDeletePress={() => setCoverUri(null)}
+                onEditPress={() => setEditingCover(true)}
               />
             </View>
           </View>
@@ -249,6 +254,14 @@ export function GroupMeetingFormScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingContainer>
+      <ImageCropEditor
+        uri={editingCover ? coverUri : null}
+        onCancel={() => setEditingCover(false)}
+        onDone={(editedUri) => {
+          setCoverUri(editedUri);
+          setEditingCover(false);
+        }}
+      />
       {discardDialog}
     </View>
   );

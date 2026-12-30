@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { uploadImage } from "../../shared/api/upload";
 import { Button } from "../../shared/components/base/Button";
 import { Field } from "../../shared/components/base/Field";
+import { ImageCropEditor } from "../../shared/components/base/ImageCropEditor";
 import { ImageSlot } from "../../shared/components/base/ImageSlot";
 import { TextAreaField } from "../../shared/components/base/TextAreaField";
 import { TextField } from "../../shared/components/base/TextField";
@@ -51,6 +52,9 @@ export function NoticeWriteScreen() {
 
   const canSubmit =
     !saving && title.trim() !== "" && (content.trim() !== "" || photoUri !== null);
+
+  // 자르기·돌리기 화면 (SCRUM-344) — 지금 사진을 편집 화면에 올렸는지.
+  const [editingPhoto, setEditingPhoto] = useState(false);
 
   const handlePhotoUploadPress = async () => {
     // 시스템 포토 피커라 별도 권한 요청이 필요 없다 (셀 커버 업로드와 동일).
@@ -122,6 +126,7 @@ export function NoticeWriteScreen() {
                   outline
                   onUploadPress={handlePhotoUploadPress}
                   onDeletePress={() => setPhotoUri(null)}
+                  onEditPress={() => setEditingPhoto(true)}
                 />
               </View>
             </Field>
@@ -148,6 +153,14 @@ export function NoticeWriteScreen() {
           />
         </View>
       </KeyboardAvoidingContainer>
+      <ImageCropEditor
+        uri={editingPhoto ? photoUri : null}
+        onCancel={() => setEditingPhoto(false)}
+        onDone={(editedUri) => {
+          setPhotoUri(editedUri);
+          setEditingPhoto(false);
+        }}
+      />
       {discardDialog}
     </View>
   );

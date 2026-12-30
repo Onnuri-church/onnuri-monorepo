@@ -4,10 +4,11 @@ import * as ImagePicker from "expo-image-picker";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { createTeamActivity, fetchTeamActivity, updateTeamActivity } from "./api";
 import { uploadImage } from "../../shared/api/upload";
+import { EditablePhotoThumbs } from "../../shared/components/base/EditablePhotoThumbs";
 import { Header } from "../../shared/components/base/Header";
 import { Icon } from "../../shared/components/base/Icon";
 import { KeyboardAvoidingContainer } from "../../shared/components/base/KeyboardAvoidingContainer";
@@ -159,22 +160,7 @@ export function DepartmentActivityWriteScreen() {
             autoFocus={!isEditing}
           />
 
-          {photoUris.length > 0 && (
-            <View className="flex-row flex-wrap gap-2">
-              {photoUris.map((uri) => (
-                <View key={uri}>
-                  <Image source={{ uri }} style={{ width: 88, height: 88, borderRadius: 12 }} />
-                  <Pressable
-                    className="absolute right-1 top-1"
-                    onPress={() => setPhotoUris((prev) => prev.filter((item) => item !== uri))}
-                    hitSlop={8}
-                  >
-                    <Icon name="close-square" size={20} />
-                  </Pressable>
-                </View>
-              ))}
-            </View>
-          )}
+          <EditablePhotoThumbs uris={photoUris} onChange={setPhotoUris} />
         </ScrollView>
 
         {/* 도구줄 — 사진 */}
