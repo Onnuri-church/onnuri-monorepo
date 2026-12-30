@@ -274,7 +274,10 @@ export function TeamFormScreen() {
                 </View>
               </View>
             </Field>
+          </View>
 
+          {/* 위 칸들과 같은 간격을 받도록 따로 감싼다 — 같은 View 안에 두면 "업로드 권한"에 붙어 보인다 */}
+          <View>
             <Field label={t("팀 종류")}>
               <View className="flex-row items-center justify-between">
                 <View className="flex-1 pr-4">
