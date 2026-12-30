@@ -2,9 +2,10 @@ import { useNavigation, useRoute, type RouteProp } from "@react-navigation/nativ
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { uploadAttachment, uploadImage } from "../../shared/api/upload";
+import { EditablePhotoThumbs } from "../../shared/components/base/EditablePhotoThumbs";
 import { Header } from "../../shared/components/base/Header";
 import { Icon } from "../../shared/components/base/Icon";
 import { KeyboardAvoidingContainer } from "../../shared/components/base/KeyboardAvoidingContainer";
@@ -230,22 +231,7 @@ export function TeamBoardWriteScreen() {
           />
 
           {/* 첨부 미리보기 */}
-          {photos.length > 0 && (
-            <View className="flex-row flex-wrap gap-2">
-              {photos.map((uri) => (
-                <View key={uri}>
-                  <Image source={{ uri }} style={{ width: 88, height: 88, borderRadius: 12 }} />
-                  <Pressable
-                    className="absolute right-1 top-1"
-                    onPress={() => setPhotos((prev) => prev.filter((item) => item !== uri))}
-                    hitSlop={8}
-                  >
-                    <Icon name="close-square" size={20} />
-                  </Pressable>
-                </View>
-              ))}
-            </View>
-          )}
+          <EditablePhotoThumbs uris={photos} onChange={setPhotos} />
           {links.map((link) => (
             <View key={link} className="flex-row items-center rounded-xl bg-background-muted px-3 py-2">
               <Text className="flex-1 text-body-small text-primary-normal" numberOfLines={1}>
