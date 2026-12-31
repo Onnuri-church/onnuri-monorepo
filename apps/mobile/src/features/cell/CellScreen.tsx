@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TAB_BAR_HEIGHT } from "../../shared/components/base/BottomNav";
 import { Button } from "../../shared/components/base/Button";
-import { Header } from "../../shared/components/base/Header";
+import { Header, HEADER_ROW_HEIGHT, HEADER_SUB_TOP_PADDING } from "../../shared/components/base/Header";
 import { useHideTabBarOnScroll } from "../../shared/hooks/useHideTabBarOnScroll";
 import { useAuthStore } from "../../shared/store/useAuthStore";
 import type { RootStackParamList } from "../../shared/types/navigation";
@@ -80,8 +80,12 @@ export function CellScreen() {
   if (isGuest) {
     return (
       <View className="flex-1 bg-background-normal" style={{ paddingTop: insets.top }}>
-        <View className="h-14 items-center justify-center">
-          <Text className="text-heading-small text-text-normal">{t("내 셀")}</Text>
+        {/* sub 헤더(팀스토리·셀 관리)와 제목 높이·굵기를 맞춘다 (SCRUM-348) */}
+        <View
+          className="items-center justify-center"
+          style={{ height: HEADER_ROW_HEIGHT, paddingTop: HEADER_SUB_TOP_PADDING }}
+        >
+          <Text className="font-pretendard-semibold text-heading-small text-text-normal">{t("내 셀")}</Text>
         </View>
         <View className="flex-1 justify-center gap-5 px-5 pb-20">
           <Text className="text-center text-body-medium text-text-alternative">
@@ -115,8 +119,12 @@ export function CellScreen() {
       {/* 시안 헤더는 뒤로가기 없는 가운데 타이틀 하나라, main/sub 헤더 대신 직접 그린다
           (마이페이지가 액션 바를 직접 그리는 것과 같은 방식). 타이틀 스타일은 시안 근사(heading-small). */}
       <View className="bg-background-normal" style={{ paddingTop: insets.top }}>
-        <View className="h-14 items-center justify-center">
-          <Text className="text-heading-small text-text-normal">{t("내 셀")}</Text>
+        {/* sub 헤더(팀스토리·셀 관리)와 제목 높이·굵기를 맞춘다 (SCRUM-348) */}
+        <View
+          className="items-center justify-center"
+          style={{ height: HEADER_ROW_HEIGHT, paddingTop: HEADER_SUB_TOP_PADDING }}
+        >
+          <Text className="font-pretendard-semibold text-heading-small text-text-normal">{t("내 셀")}</Text>
         </View>
       </View>
 
