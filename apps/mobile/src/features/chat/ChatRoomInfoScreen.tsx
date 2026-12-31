@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "../../shared/components/base/Icon";
 import { PressableScale } from "../../shared/components/base/PressableScale";
 import { colors } from "../../shared/theme/tokens";
+import { HEADER_ROW_HEIGHT, HEADER_SIDE_PADDING, HEADER_SUB_TOP_PADDING } from "../../shared/components/base/Header";
 import type { RootStackParamList } from "../../shared/types/navigation";
 import { useLeaderRoomDetail, useLeaveLeaderRoom } from "../leader-room/api";
 import { useMe } from "../profile/useMe";
@@ -80,10 +81,14 @@ export function ChatRoomInfoScreen() {
 
   return (
     <View className="flex-1 bg-background-page">
-      {/* 위: 뒤로 / 방 이름 / 알림 켜기·끄기 */}
+      {/* 위: 뒤로 / 방 이름 / 알림 켜기·끄기 — 단톡방의 sub 헤더와 뒤로가기 위치가 같게 줄 높이·여백을 맞춘다 (SCRUM-348) */}
       <View
-        className="flex-row items-center justify-between px-5 pb-3"
-        style={{ paddingTop: insets.top + 12 }}
+        className="flex-row items-center justify-between"
+        style={{
+          paddingTop: insets.top + HEADER_SUB_TOP_PADDING,
+          height: insets.top + HEADER_ROW_HEIGHT,
+          paddingHorizontal: HEADER_SIDE_PADDING,
+        }}
       >
         <PressableScale scaleTo={0.85} onPress={() => navigation.goBack()} hitSlop={8}>
           <Icon name="back" size={28} color={colors.icon.strong} />
