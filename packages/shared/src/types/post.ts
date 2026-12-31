@@ -1,6 +1,7 @@
 // DB 스키마(apps/api/prisma/schema.prisma)의 Post·게시판 enum을 따른다. 게시판별 고유 필드
 // (익명 여부, 공개기간, 모집 상태 등)는 1:1 확장 테이블 소관이라 각 API DTO에서 내려준다.
 
+import type { ChatFile } from "./chat";
 import type { TeamSummary } from "./user";
 
 export type BoardType =
@@ -279,8 +280,10 @@ export interface TeamActivityDetail {
   authorAvatarUrl: string | null;
   /** 상단 이미지 — 작성 화면에서 받지 않는 값이라 시드로 넣은 글에만 있다. imageUrls가 비었을 때만 쓴다 */
   coverImageUrl: string | null;
-  /** 작성 화면에서 올린 사진(최대 5장). 상세는 이걸 캐러셀로 그린다 */
+  /** 작성 화면에서 올린 사진(최대 10장). 상세는 이걸 캐러셀로 그린다 */
   imageUrls: string[];
+  /** 첨부 파일 (최대 3개, PDF·문서) — 없으면 빈 배열 (SCRUM-347) */
+  files: ChatFile[];
   /** 받은 이모지 반응 총 개수 */
   likeCount: number;
   /** 이모지별 집계 — 이모지를 단 사람 수와 내가 눌렀는지. 아무도 안 눌렀으면 빈 배열 */
@@ -300,13 +303,15 @@ export interface CreateTeamActivityRequest {
   content: string;
   /** 활동 날짜 — YYYY-MM-DD */
   eventDate: string;
-  /** 사진 (최대 5장) — POST /uploads로 받은 주소 */
+  /** 사진 (최대 10장) — POST /uploads로 받은 주소 */
   imageUrls?: string[];
+  /** 첨부 파일 (최대 3개, 파일당 10MB) — POST /uploads로 받은 주소와 원본 이름·크기 */
+  files?: ChatFile[];
 }
 
 /**
  * PATCH /posts/team-activities/:id 요청 본문 (응답은 TeamActivityDetail) — 보낸 필드만 반영.
- * 팀은 글의 정체성이라 바꿀 수 없다. imageUrls를 보내면 사진 전체 교체다 (셀 소식과 동일).
+ * 팀은 글의 정체성이라 바꿀 수 없다. imageUrls를 보내면 사진 전체 교체, files를 보내면 파일 전체 교체다.
  */
 export type UpdateTeamActivityRequest = Partial<Omit<CreateTeamActivityRequest, "teamId">>;
 
