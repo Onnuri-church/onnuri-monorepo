@@ -1023,6 +1023,7 @@ export class PostsService {
         authorId: true,
         author: { select: { name: true, avatarUrl: true } },
         team: { select: { name: true } },
+        files: true,
         // 작성 화면에서 올린 사진. 보낸 순서가 곧 캐러셀 순서다.
         images: {
           where: { kind: 'POST_CONTENT' },
@@ -1092,6 +1093,7 @@ export class PostsService {
       authorAvatarUrl: post.author.avatarUrl,
       coverImageUrl: post.coverImageUrl,
       imageUrls: post.images.map((image) => image.url),
+      files: this.toPostFiles(post.files),
       likeCount: post.reactions.length,
       reactions: this.summarizeReactions(post.reactions, userId),
       isMine: post.authorId === userId,
@@ -1103,6 +1105,28 @@ export class PostsService {
         ),
       })),
     };
+  }
+
+  // DB의 files(Json)를 응답 모양으로 — 모양이 어긋난 항목은 버린다 (팀 게시판 toFiles와 같은 규칙).
+  private toPostFiles(value: unknown): TeamActivityDetail['files'] {
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((item) => {
+      const file = item as Partial<TeamActivityDetail['files'][number]> | null;
+      return file &&
+        typeof file.url === 'string' &&
+        typeof file.name === 'string'
+        ? [{ url: file.url, name: file.name, size: Number(file.size) || 0 }]
+        : [];
+    });
+  }
+
+  // 요청의 files를 DB에 넣을 모양으로 — DTO 인스턴스가 아니라 값만 담은 객체로 저장한다.
+  private toPostFileRows(files: { url: string; name: string; size: number }[]) {
+    return files.map((file) => ({
+      url: file.url,
+      name: file.name,
+      size: file.size,
+    }));
   }
 
   // 이모지별 집계 — 먼저 달린 이모지 순서를 유지한다.
@@ -1257,6 +1281,7 @@ export class PostsService {
         title: dto.title,
         content: dto.content,
         eventDate: new Date(dto.eventDate),
+        files: this.toPostFileRows(dto.files ?? []),
         // 보낸 순서가 곧 상세 캐러셀 순서다.
         images: {
           create: (dto.imageUrls ?? []).map((url, index) => ({
@@ -1309,6 +1334,9 @@ export class PostsService {
           ...(dto.content !== undefined && { content: dto.content }),
           ...(dto.eventDate !== undefined && {
             eventDate: new Date(dto.eventDate),
+          }),
+          ...(dto.files !== undefined && {
+            files: this.toPostFileRows(dto.files),
           }),
         },
       });

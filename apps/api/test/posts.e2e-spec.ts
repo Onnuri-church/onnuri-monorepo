@@ -829,9 +829,69 @@ describe('Posts (e2e)', () => {
         expect(detail.department).toBe('sns');
         expect(detail.title).toBe(`${FIXTURE_PREFIX}작성한글`);
         expect(detail.imageUrls).toEqual([img('a.jpg'), img('b.jpg')]);
+        // 파일을 안 보낸 글은 빈 배열이다 (SCRUM-347).
+        expect(detail.files).toEqual([]);
         expect(detail.isMine).toBe(true);
         expect(detail.comments).toEqual([]);
       });
+
+      it('파일(PDF)을 붙여 작성하면 상세에 그대로 돌아오고, 수정으로 전체 교체된다 (SCRUM-347)', async () => {
+        const files = [
+          { url: img('guide.pdf'), name: '수련회 안내.pdf', size: 123456 },
+          { url: img('form.pdf'), name: '신청서.pdf', size: 2048 },
+        ];
+        const res = await create({
+          ...body,
+          teamId: snsTeamId,
+          title: `${FIXTURE_PREFIX}파일글`,
+          files,
+        }).expect(201);
+        const created = res.body as TeamActivityDetail;
+        expect(created.files).toEqual(files);
+
+        // files를 안 보내는 수정은 파일을 건드리지 않는다.
+        const kept = await request(app.getHttpServer())
+          .patch(`/posts/team-activities/${created.id}`)
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ content: '내용만 수정' })
+          .expect(200);
+        expect((kept.body as TeamActivityDetail).files).toEqual(files);
+
+        // files를 보내면 전체 교체 — 빈 배열이면 모두 지운다.
+        const replaced = await request(app.getHttpServer())
+          .patch(`/posts/team-activities/${created.id}`)
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ files: [files[1]] })
+          .expect(200);
+        expect((replaced.body as TeamActivityDetail).files).toEqual([files[1]]);
+
+        const cleared = await request(app.getHttpServer())
+          .patch(`/posts/team-activities/${created.id}`)
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ files: [] })
+          .expect(200);
+        expect((cleared.body as TeamActivityDetail).files).toEqual([]);
+      });
+
+      it('파일이 3개를 넘으면 400', () =>
+        create({
+          ...body,
+          teamId: snsTeamId,
+          files: Array.from({ length: 4 }, (_, i) => ({
+            url: img(`over-${i}.pdf`),
+            name: `over-${i}.pdf`,
+            size: 10,
+          })),
+        }).expect(400));
+
+      it('우리 저장소 주소가 아닌 파일이면 400', () =>
+        create({
+          ...body,
+          teamId: snsTeamId,
+          files: [
+            { url: 'https://evil.example.com/a.pdf', name: 'a.pdf', size: 10 },
+          ],
+        }).expect(400));
 
       it('작성한 글이 목록에 보인다', async () => {
         const { item } = await findFixture('', `${FIXTURE_PREFIX}작성한글`);

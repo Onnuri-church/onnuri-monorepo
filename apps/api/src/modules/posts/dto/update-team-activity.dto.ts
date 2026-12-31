@@ -6,7 +6,10 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { POST_MAX_FILES, PostFileDto } from './post-file.dto';
 import { IsYmdDate } from '../../../common/validators/is-ymd-date';
 
 // PATCH /posts/team-activities/:id 요청 본문 — 보낸 필드만 반영.
@@ -34,4 +37,13 @@ export class UpdateTeamActivityDto {
   @IsString({ each: true })
   @IsStorageUrl({ each: true })
   imageUrls?: string[];
+  // 첨부 파일 (SCRUM-347) — POST /uploads가 돌려준 주소와 원본 이름·크기. 보내면 파일 전체 교체다 (imageUrls와 같은 방식).
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(POST_MAX_FILES, {
+    message: '파일은 최대 3개까지 올릴 수 있어요.',
+  })
+  @ValidateNested({ each: true })
+  @Type(() => PostFileDto)
+  files?: PostFileDto[];
 }

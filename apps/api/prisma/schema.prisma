@@ -805,6 +805,8 @@ model Post {
   content       String
   eventDate     DateTime? @db.Date // 큐티 날짜·소식 날짜·활동 날짜 — 갤러리 월별 그룹 기준
   coverImageUrl String? // 큐티 배경사진 / 소식·부서활동 상단 이미지 / 소그룹 대표 이미지
+  // 첨부 파일 (SCRUM-347) — 지금은 온누리 소식(부서활동) 글만 쓴다. [{ url, name, size }]
+  files         Json      @default("[]")
   viewCount     Int       @default(0)
   isPinned      Boolean   @default(false)
   deletedAt     DateTime? // 작성자/관리자 삭제 (soft)
