@@ -17,9 +17,9 @@ import type { RootStackParamList } from "../../shared/types/navigation";
 import { markEditSaved } from "../../shared/utils/editSession";
 import { createBulletin, fetchBulletin, updateBulletin } from "./api";
 
-// 주보는 앞/뒤 2장 고정, 나눔지는 0~5장 (나눔지 없이 주보만 올릴 수 있다).
+// 주보는 앞/뒤 2장 고정, 나눔지는 0~10장 (나눔지 없이 주보만 올릴 수 있다).
 const BULLETIN_PHOTO_COUNT = 2;
-const MAX_SHARING_SHEET_PHOTOS = 5;
+const MAX_SHARING_SHEET_PHOTOS = 10;
 
 // 주보/나눔지 업로드 (시안: 날짜 → 주보 → 나눔지 → 등록하기).
 // 사진 섹션 둘은 같은 컴포넌트지만 올리는 대상이 달라 상태를 따로 갖는다.

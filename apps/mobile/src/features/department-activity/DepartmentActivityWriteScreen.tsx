@@ -16,7 +16,7 @@ import { useSubmitLock } from "../../shared/hooks/useSubmitLock";
 import { useThemeColors } from "../../shared/theme/useThemeColors";
 import type { RootStackParamList } from "../../shared/types/navigation";
 
-const MAX_IMAGES = 5;
+const MAX_IMAGES = 10;
 
 // 부서활동 글쓰기 2단계 — 본문과 사진. 팀 게시판 글쓰기와 같은 모양(큰 입력칸 + 키보드 위 도구줄)이다.
 // 날짜·부서·제목은 앞 화면(DepartmentActivityMeta)에서 정해 넘어온다. 올린 사진은 상세 맨 위에서
@@ -98,7 +98,7 @@ export function DepartmentActivityWriteScreen() {
   const handlePickPhotos = async () => {
     const remaining = MAX_IMAGES - photoUris.length;
     if (remaining <= 0) {
-      Alert.alert(t("사진은 최대 5장까지 올릴 수 있어요."));
+      Alert.alert(t("사진은 최대 10장까지 올릴 수 있어요."));
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({

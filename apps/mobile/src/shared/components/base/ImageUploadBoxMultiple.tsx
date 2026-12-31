@@ -14,7 +14,7 @@ interface ImageUploadBoxMultipleProps {
   maxCount?: number;
 }
 
-const DEFAULT_MAX_COUNT = 5;
+const DEFAULT_MAX_COUNT = 10;
 // ScrollView의 contentContainerClassName="gap-4"와 같은 값(16px). 슬롯 크기를
 // "슬롯 2개 + 간격 1개 = 컨테이너 폭"으로 역산할 때 같이 써야 해서 숫자로도 갖고 있는다.
 const GAP = 16;

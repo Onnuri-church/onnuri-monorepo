@@ -43,7 +43,7 @@ export class CreatePrayerDto {
 
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(5, { message: '사진은 최대 5장까지 올릴 수 있어요.' })
+  @ArrayMaxSize(10, { message: '사진은 최대 10장까지 올릴 수 있어요.' })
   @IsString({ each: true })
   @IsStorageUrl({ each: true })
   imageUrls?: string[];

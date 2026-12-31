@@ -163,7 +163,7 @@
   "멤버들과 댓글로 대화해 보세요.": "Start a conversation with the members.",
   "댓글을 남겨주세요.": "Leave a comment.",
   "여기를 눌러 새로운 소식을 남겨보세요.": "Tap here to share something new.",
-  "사진은 최대 5장까지 올릴 수 있어요.": "You can upload up to 5 photos.",
+  "사진은 최대 10장까지 올릴 수 있어요.": "You can upload up to 10 photos.",
   "파일은 최대 3개까지 올릴 수 있어요.": "You can upload up to 3 files.",
   "사진 {{photos}}/{{maxPhotos}} · 파일 {{files}}/{{maxFiles}} · 링크 {{links}}/{{maxLinks}}": "Photos {{photos}}/{{maxPhotos}} · Files {{files}}/{{maxFiles}} · Links {{links}}/{{maxLinks}}",
   "글 수정": "Edit post",

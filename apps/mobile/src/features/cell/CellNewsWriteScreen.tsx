@@ -18,9 +18,9 @@ import type { RootStackParamList } from "../../shared/types/navigation";
 import { useCellNewsDetail, useCreateCellNews, useUpdateCellNews } from "./api";
 import { KeyboardAvoidingContainer } from "../../shared/components/base/KeyboardAvoidingContainer";
 
-const MAX_PHOTOS = 5;
+const MAX_PHOTOS = 10;
 
-// 셀 소식 글쓰기·수정 겸용 (시안 게시판 글쓰기: 날짜 → 사진(최대 5장) → 제목 → 내용 → 등록).
+// 셀 소식 글쓰기·수정 겸용 (시안 게시판 글쓰기: 날짜 → 사진(최대 10장) → 제목 → 내용 → 등록).
 // newsId가 있으면 수정 모드 — 상세를 거쳐 들어오므로 캐시가 있어 첫 렌더에 프리필된다.
 export function CellNewsWriteScreen() {
   const { t } = useTranslation();

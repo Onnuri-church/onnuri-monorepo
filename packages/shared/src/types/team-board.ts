@@ -2,7 +2,7 @@ import type { ChatFile } from "./chat";
 
 /**
  * 팀 전용 게시판 API 계약 — 그 팀 팀원과 관리자만 읽고 쓴다 (공개 부서활동 게시판과 별개).
- * 글에는 사진(최대 5장)·링크·파일을 붙이고, 댓글·대댓글·이모지 반응을 달 수 있다.
+ * 글에는 사진(최대 10장)·링크·파일을 붙이고, 댓글·대댓글·이모지 반응을 달 수 있다.
  */
 
 /** 글에 달 수 있는 이모지 (좋아요·싫어요·슬퍼요·행복해요 등). 서버도 이 목록만 받는다. */
@@ -103,7 +103,7 @@ export interface LinkPreview {
 /** POST·PATCH /teams/:teamId/board 요청 본문 — 내용이나 첨부 중 하나는 있어야 한다. 수정은 전체 교체 */
 export interface SaveTeamBoardPostRequest {
   content: string;
-  /** 최대 5장 */
+  /** 최대 10장 */
   imageUrls?: string[];
   /** 최대 5개 (http/https 주소) */
   links?: string[];

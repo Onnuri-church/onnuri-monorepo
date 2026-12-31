@@ -196,7 +196,7 @@ export function QtBoardDetailScreen() {
                     {viewerSheets}
                 </View>
 
-                {/* 본문사진(작성 화면에서 최대 5장)을 한 장씩 넘겨 본다.
+                {/* 본문사진(작성 화면에서 최대 10장)을 한 장씩 넘겨 본다.
                     pagingEnabled는 스크롤뷰 폭 단위로 멈추므로 사진 한 장의 폭도 같아야
                     딱 떨어진다 — 안 맞으면 넘길 때마다 어긋난 만큼 밀린다. */}
                 {data.imageUrls.length > 0 && (

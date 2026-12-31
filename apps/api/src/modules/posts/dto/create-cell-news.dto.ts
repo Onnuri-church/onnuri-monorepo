@@ -9,7 +9,7 @@ import {
 } from 'class-validator';
 import { IsYmdDate } from '../../../common/validators/is-ymd-date';
 
-// POST /posts/cell-news 요청 본문 — 글쓰기 시안(날짜/사진 최대 5장/제목/내용).
+// POST /posts/cell-news 요청 본문 — 글쓰기 시안(날짜/사진 최대 10장/제목/내용).
 export class CreateCellNewsDto {
   @IsString()
   @IsNotEmpty({ message: 'cellId는 필수입니다.' })
@@ -31,7 +31,7 @@ export class CreateCellNewsDto {
   // POST /uploads가 돌려준 주소들 — Image(POST_CONTENT) 행으로 쌓여 갤러리에 자동 포함된다.
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(5, { message: '사진은 최대 5장까지 올릴 수 있어요.' })
+  @ArrayMaxSize(10, { message: '사진은 최대 10장까지 올릴 수 있어요.' })
   @IsString({ each: true })
   @IsStorageUrl({ each: true })
   imageUrls?: string[];
