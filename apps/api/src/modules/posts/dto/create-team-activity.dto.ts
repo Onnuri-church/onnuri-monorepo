@@ -6,7 +6,10 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { POST_MAX_FILES, PostFileDto } from './post-file.dto';
 import { IsYmdDate } from '../../../common/validators/is-ymd-date';
 
 // POST /posts/team-activities 요청 본문 — 작성 시안(날짜/부서/사진 최대 10장/제목/내용).
@@ -36,4 +39,13 @@ export class CreateTeamActivityDto {
   @IsString({ each: true })
   @IsStorageUrl({ each: true })
   imageUrls?: string[];
+  // 첨부 파일 (SCRUM-347) — POST /uploads가 돌려준 주소와 원본 이름·크기. 생략하면 파일 없는 글이다.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(POST_MAX_FILES, {
+    message: '파일은 최대 3개까지 올릴 수 있어요.',
+  })
+  @ValidateNested({ each: true })
+  @Type(() => PostFileDto)
+  files?: PostFileDto[];
 }

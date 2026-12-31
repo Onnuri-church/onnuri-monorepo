@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import {
   Alert,
   Image,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -40,6 +41,7 @@ import { ReactorsSheet, type ReactorsSheetRef } from "./components/ReactorsSheet
 import { AppDialog, type AppDialogRef } from "../../shared/components/base/AppDialog";
 import { PageIndicator } from "../../shared/components/base/PageIndicator";
 import { Header } from "../../shared/components/base/Header";
+import { Icon } from "../../shared/components/base/Icon";
 import { Skeleton } from "../../shared/components/base/Skeleton";
 import { CommentEmpty } from "../../shared/components/composed/CommentEmpty";
 import { useKeyboardHeight } from "../../shared/hooks/useKeyboardHeight";
@@ -55,6 +57,12 @@ import { LinkifiedText } from "../team-space/components/LinkifiedText";
 import { usePhotoRatio } from "../../shared/hooks/usePhotoRatio";
 import { showLoginRequired } from "../../shared/utils/loginRequired";
 import { LoopingPhotoStrip } from "../../shared/components/composed/LoopingPhotoStrip";
+
+// 첨부 파일 크기 표기 — 팀 게시판 상세와 같은 규칙 (1MB 미만은 KB).
+function formatFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))}KB`;
+}
 
 // 이모지를 눌렀을 때의 결과를 서버 응답 전에 미리 계산한다 — 내가 이미 단 이모지면 하나 줄이고
 // (0이 되면 칩을 없앤다), 아니면 하나 늘린다. 순서는 서버 응답이 오면 그쪽으로 맞춰진다.
@@ -375,6 +383,24 @@ export function DepartmentActivityDetailScreen() {
           <Text className="mt-2 text-heading-medium text-text-normal">{data.title}</Text>
           {/* 본문 속 주소는 눌러서 열 수 있다 (SCRUM-294) */}
           <LinkifiedText text={data.content} className="mt-2 text-body-medium text-text-neutral" />
+          {/* 첨부 파일 (SCRUM-347) — 누르면 기기의 기본 뷰어·브라우저로 연다. 서버 배포 전에 캐시된 글은 files가 없다 */}
+          {(data.files ?? []).length > 0 && (
+            <View className="mt-4 gap-2">
+              {(data.files ?? []).map((file) => (
+                <Pressable
+                  key={file.url}
+                  className="flex-row items-center gap-2 rounded-xl bg-background-muted px-3 py-3 active:opacity-60"
+                  onPress={() => void Linking.openURL(file.url)}
+                >
+                  <Icon name="note" size={20} />
+                  <Text className="flex-1 text-body-small text-text-normal" numberOfLines={1}>
+                    {file.name}
+                  </Text>
+                  <Text className="text-caption-main text-text-alternative">{formatFileSize(file.size)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
           {/* 이모지 반응 — 달린 이모지는 "👍 2" 칩으로, + 버튼으로 새 이모지를 고른다 */}
           <ReactionBar
             reactions={data.reactions}
