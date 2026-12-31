@@ -210,7 +210,7 @@ export function QtBoardWriteScreen () {
                         <ImageUploadBoxSingle imageUri={backgroundPhotoUri} onChange={setBackgroundPhotoUri}/>
                     </Field>
 
-                    <Field label={t("본문사진(최대 5장)")}>
+                    <Field label={t("본문사진(최대 10장)")}>
                         <ImageUploadBoxMultiple imageUris={bodyPhotoUris} onChange={setBodyPhotoUris}/>
                     </Field>
 

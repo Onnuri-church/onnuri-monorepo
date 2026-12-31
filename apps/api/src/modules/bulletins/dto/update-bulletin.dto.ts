@@ -30,7 +30,7 @@ export class UpdateBulletinDto {
 
   // 나눔지는 없어도 된다 (빈 배열이면 나눔지를 모두 지운다).
   @IsArray()
-  @ArrayMaxSize(5, { message: '나눔지는 최대 5장까지 올릴 수 있어요.' })
+  @ArrayMaxSize(10, { message: '나눔지는 최대 10장까지 올릴 수 있어요.' })
   @IsString({ each: true })
   @IsNotEmpty({ each: true })
   @IsStorageUrl({ each: true })

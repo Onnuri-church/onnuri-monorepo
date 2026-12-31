@@ -44,7 +44,7 @@ export interface BulletinDetail {
   title: string | null;
   /** 주보 앞·뒤 2장 (순서대로) */
   bulletinImages: BulletinImage[];
-  /** 나눔지 0~5장 (순서대로) */
+  /** 나눔지 0~10장 (순서대로) */
   handoutImages: BulletinImage[];
 }
 
@@ -54,7 +54,7 @@ export interface CreateBulletinRequest {
   date: string;
   /** POST /uploads가 돌려준 주소 — 정확히 2장 */
   bulletinImageUrls: string[];
-  /** POST /uploads가 돌려준 주소 — 0~5장 */
+  /** POST /uploads가 돌려준 주소 — 0~10장 */
   handoutImageUrls: string[];
 }
 
@@ -67,6 +67,6 @@ export interface UpdateBulletinRequest {
   date?: string;
   /** 정확히 2장 */
   bulletinImageUrls: string[];
-  /** 0~5장 (빈 배열이면 나눔지를 모두 지운다) */
+  /** 0~10장 (빈 배열이면 나눔지를 모두 지운다) */
   handoutImageUrls: string[];
 }

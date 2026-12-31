@@ -16,7 +16,7 @@ import {
 } from 'class-validator';
 import { BOARD_EMOJIS } from '@onnuri/shared';
 
-export const BOARD_MAX_IMAGES = 5;
+export const BOARD_MAX_IMAGES = 10;
 export const BOARD_MAX_LINKS = 5;
 export const BOARD_MAX_FILES = 3;
 
@@ -45,7 +45,7 @@ export class SaveTeamBoardPostDto {
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(BOARD_MAX_IMAGES, {
-    message: '사진은 최대 5장까지 올릴 수 있어요.',
+    message: '사진은 최대 10장까지 올릴 수 있어요.',
   })
   @IsUrl({}, { each: true })
   @IsStorageUrl({ each: true })

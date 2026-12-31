@@ -315,7 +315,7 @@ describe('Posts (e2e)', () => {
       expect((res.body as QtShareDetail).dateLabel).toBe('03월 11일');
     });
 
-    // 작성 화면이 배경사진(1장)과 본문사진(최대 5장)을 따로 받는다. 배경만 내려주면
+    // 작성 화면이 배경사진(1장)과 본문사진(최대 10장)을 따로 받는다. 배경만 내려주면
     // 올린 본문사진을 어디서도 볼 수 없는데, 화면상으로는 사진이 없는 글과 구분이 안 된다.
     it('배경사진과 본문사진을 따로 주고, 본문사진은 sortOrder 순이다', async () => {
       const res = await getDetail(marchPostId).expect(200);
@@ -805,11 +805,11 @@ describe('Posts (e2e)', () => {
       it('제목이 비어 있으면 400', () =>
         create({ ...body, teamId: snsTeamId, title: '' }).expect(400));
 
-      it('사진이 5장을 넘으면 400 (작성 화면과 같은 상한)', () =>
+      it('사진이 10장을 넘으면 400 (작성 화면과 같은 상한)', () =>
         create({
           ...body,
           teamId: snsTeamId,
-          imageUrls: Array.from({ length: 6 }, (_, i) => img(`${i}.jpg`)),
+          imageUrls: Array.from({ length: 11 }, (_, i) => img(`${i}.jpg`)),
         }).expect(400));
 
       it('팀원이면 작성되고, 상세 모양 그대로 돌아온다 (사진은 보낸 순서)', async () => {
@@ -931,10 +931,10 @@ describe('Posts (e2e)', () => {
     it('제목이 비어 있으면 400', () =>
       create({ ...body(), title: '' }).expect(400));
 
-    it('본문사진이 5장을 넘으면 400 (작성 화면과 같은 상한)', () =>
+    it('본문사진이 10장을 넘으면 400 (작성 화면과 같은 상한)', () =>
       create({
         ...body(),
-        imageUrls: Array.from({ length: 6 }, (_, i) => img(`over-${i}.jpg`)),
+        imageUrls: Array.from({ length: 11 }, (_, i) => img(`over-${i}.jpg`)),
       }).expect(400));
 
     it('작성하면 상세 모양 그대로 돌아오고, 본문사진은 보낸 순서를 지킨다', async () => {

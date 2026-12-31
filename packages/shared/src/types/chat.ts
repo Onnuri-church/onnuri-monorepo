@@ -171,7 +171,7 @@ export interface SetChatMuteRequest {
 /** POST …/messages 요청 본문 — 내용이나 첨부(사진·동영상·파일) 중 하나는 있어야 하고, 투표도 보낼 수 있다 */
 export interface SendChatMessageRequest {
   content: string;
-  /** 최대 5장 */
+  /** 메시지당 최대 12장 */
   imageUrls?: string[];
   /** 최대 3개 (50MB까지) */
   videoUrls?: string[];
