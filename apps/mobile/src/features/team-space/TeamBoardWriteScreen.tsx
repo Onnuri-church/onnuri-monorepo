@@ -17,7 +17,7 @@ import { useMe } from "../profile/useMe";
 import { useTeam } from "../team-story/api";
 import { useCreateBoardPost, useTeamBoardPost, useUpdateBoardPost } from "./api";
 
-const MAX_IMAGES = 5;
+const MAX_IMAGES = 10;
 const MAX_LINKS = 5;
 const MAX_FILES = 3;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -85,7 +85,7 @@ export function TeamBoardWriteScreen() {
   const handlePickPhotos = async () => {
     const remaining = MAX_IMAGES - photos.length;
     if (remaining <= 0) {
-      Alert.alert(t("사진은 최대 5장까지 올릴 수 있어요."));
+      Alert.alert(t("사진은 최대 10장까지 올릴 수 있어요."));
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({

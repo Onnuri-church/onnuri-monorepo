@@ -13,8 +13,8 @@ import {
 } from 'class-validator';
 import { IsYmdDate } from '../../../common/validators/is-ymd-date';
 
-// 작성 화면의 "본문사진(최대 5장)"과 같은 값.
-export const QT_SHARE_MAX_IMAGES = 5;
+// 작성 화면의 "본문사진(최대 10장)"과 같은 값.
+export const QT_SHARE_MAX_IMAGES = 10;
 
 // POST /posts/qt-shares 요청 본문 — 계약은 @onnuri/shared의 CreateQtShareRequest.
 // 사진은 URL로만 받는다 (파일 업로드는 POST /uploads/images가 먼저 처리한다).
