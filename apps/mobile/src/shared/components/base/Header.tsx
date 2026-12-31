@@ -50,8 +50,13 @@ function ChatIconWithDot({ size = 28 }: { size?: number }) {
   );
 }
 
-// 헤더 콘텐츠 행 높이 (안전영역 제외).
-const HEADER_ROW_HEIGHT = 61;
+// 헤더 콘텐츠 행 높이 (안전영역 제외). 상단 바를 직접 그리는 화면(마이페이지·내 셀·단톡방 정보)도
+// 아래 값들을 가져다 써서 아이콘·제목 위치를 이 헤더와 맞춘다 (SCRUM-348).
+export const HEADER_ROW_HEIGHT = 61;
+// sub 헤더가 행 안에서 위로 띄우는 값 (아래 pt-4와 같다) — 뒤로가기·제목 중심이 main보다 8 낮아진다.
+export const HEADER_SUB_TOP_PADDING = 16;
+// 헤더 좌우 여백 (아래 px-4와 같다).
+export const HEADER_SIDE_PADDING = 16;
 // ⋮ 메뉴는 버튼을 실측해서 그 바로 아래에 붙인다. 여기 상수는 버튼과의 간격뿐이다.
 const MENU_GAP_BELOW_BUTTON = 4;
 

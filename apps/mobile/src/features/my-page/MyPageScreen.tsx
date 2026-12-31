@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "../../shared/components/base/Avatar";
 import { Button } from "../../shared/components/base/Button";
 import { TAB_BAR_HEIGHT } from "../../shared/components/base/BottomNav";
-import { NotificationBell } from "../../shared/components/base/Header";
+import { HEADER_ROW_HEIGHT, NotificationBell } from "../../shared/components/base/Header";
 import { Icon } from "../../shared/components/base/Icon";
 import { useHideTabBarOnScroll } from "../../shared/hooks/useHideTabBarOnScroll";
 import { i18n } from "../../shared/i18n";
@@ -244,6 +244,8 @@ export function MyPageScreen() {
         className="flex-1 bg-background-alternative"
         // 탭바가 오버레이라 콘텐츠가 그 뒤로 지나간다 — 로그아웃이 탭바에 가리지 않게
         // 탭바 높이 + 홈 인디케이터만큼 바닥 여백을 준다 (기존 pb-10 포함).
+        // 위·아래 안전영역을 여기서 직접 주므로, 아이폰 탭 내비게이터가 스크롤 뷰에 inset을 또 얹지 않게
+        // 탭 옵션에서 꺼 두었다 (BottomTabNavigator의 overrideScrollViewContentInsetAdjustmentBehavior, SCRUM-348).
         contentContainerStyle={{
           paddingTop: insets.top,
           paddingBottom: 40 + TAB_BAR_HEIGHT + insets.bottom,
@@ -252,8 +254,13 @@ export function MyPageScreen() {
         onScroll={handleHideTabBarScroll}
         scrollEventThrottle={16}
       >
-        {/* 상단 액션 바 — 이 화면은 main 헤더(로고+앱 이름) 대신 알림·설정 아이콘만 쓴다 (시안). */}
-        <View className="mt-7 flex-row justify-end gap-2">
+        {/* 상단 액션 바 — 이 화면은 main 헤더(로고+앱 이름) 대신 알림·설정 아이콘만 쓴다 (시안).
+            홈의 종 아이콘과 같은 자리에 오게 main 헤더와 같은 높이의 줄 안에서 가운데 정렬하고,
+            화면 여백(px-5)을 4만큼 되돌려 헤더 여백(16)에 맞춘다 (SCRUM-348). */}
+        <View
+          className="-mx-1 flex-row items-center justify-end gap-2"
+          style={{ height: HEADER_ROW_HEIGHT }}
+        >
           <Pressable onPress={() => navigation.navigate("Notifications")}>
             <NotificationBell />
           </Pressable>

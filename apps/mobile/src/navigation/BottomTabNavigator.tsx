@@ -77,6 +77,10 @@ function IosTabNavigator() {
         options={{
           title: t("MY"),
           headerShown: false,
+          // 헤더가 없는 화면이라 위쪽 안전영역을 화면이 직접 띄운다 (paddingTop: insets.top). 기본값(true)이면
+          // 내비게이터가 맨 바깥 스크롤 뷰에 안전영역 inset을 자동으로 또 얹어, 상단 아이콘이 상태바 높이만큼
+          // 두 번 내려간다 (SCRUM-334에서 스크롤 뷰를 맨 바깥으로 올린 뒤 생긴 문제, SCRUM-348).
+          overrideScrollViewContentInsetAdjustmentBehavior: false,
           tabBarIcon: sfSymbol("person", "person.fill"),
         }}
       />
